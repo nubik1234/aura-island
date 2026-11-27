@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Аура — Яндекс Музыка и YouTube",
+  "version": "1.4.0",
+  "description": "Передаёт названия и обложки воспроизводимых треков и видео в плеер Windows.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.yandex.ru/*",
+        "https://music.yandex.com/*",
+        "https://music.yandex.kz/*",
+        "https://music.yandex.by/*"
+      ],
+      "js": [
+        "play.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "youtube.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "browser-media.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN",
+      "all_frames": true
+    }
+  ]
+}
