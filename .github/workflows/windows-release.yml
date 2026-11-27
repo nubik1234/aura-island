@@ -1,0 +1,79 @@
+name: Windows release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Download verified speech models
+        shell: pwsh
+        run: |
+          $voices = New-Item -ItemType Directory -Force 'Голос'
+          function Fetch($url, $file, $hash) {
+            curl.exe --fail --location --retry 3 $url --output $file
+            if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne $hash) { throw "Model validation failed: $file" }
+          }
+          Fetch 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin' 'Голос/ggml-base.bin' '60ED5BC3DD14EEA856493D334349B405782DDCAF0028D4B5DF4088345FBA2EFE'
+          Fetch 'https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip' 'Голос/vosk.zip' '961D5FF98A17F4AA6DE69864D0AA71FA5BAC682301D2B5D17A3F24C5C99A46D4'
+          Expand-Archive 'Голос/vosk.zip' $voices.FullName
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $compiler)) {
+            choco install innosetup --version=6.7.3 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+          }
+          & './Установщик/Собрать.ps1' -Version $version -Repository $env:GITHUB_REPOSITORY -Compiler $compiler
+      - name: Verify install and replacement
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $setup = (Resolve-Path "Релизы/$version/Aura-Setup-x64.exe").Path
+          $installation = Join-Path $env:RUNNER_TEMP 'Aura verification'
+          $data = New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'AuraIsland')
+          $sentinel = Join-Path $data.FullName 'upgrade-test.txt'
+          Set-Content -LiteralPath $sentinel 'settings-preserved'
+          function Install {
+            $result = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="{0}"' -f $installation)) -Wait -PassThru
+            if($result.ExitCode -ne 0){ throw "Installer exit code: $($result.ExitCode)" }
+          }
+          Install
+          $app = Join-Path $installation 'Aura.exe'
+          if (!(Test-Path $app) -or !(Test-Path (Join-Path $installation 'install.ini'))) { throw 'Installation is incomplete.' }
+          $art = Join-Path $installation 'Artwork/aura-desktop.png'
+          $expected = (Get-FileHash $art).Hash
+          Set-Content -LiteralPath $art 'before-update'
+          Install
+          if ((Get-FileHash $art).Hash -ne $expected -or (Get-Content -LiteralPath $sentinel) -ne 'settings-preserved') {
+            throw 'Replacement did not preserve user data.'
+          }
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $setup = "Релизы/$version/Aura-Setup-x64.exe"
+          $notes = @"
+          Установщик Ауры для Windows 10/11 x64. Скачайте и запустите файл **Aura-Setup-x64.exe**.
+
+          Аура включает компактный островок, плеер, голосовые команды, таймер, фокус, заметки и дела.
+          Установленные версии получают уведомление об обновлении. Пользовательские настройки хранятся отдельно.
+          Модели распознавания речи включены. Локальные модели ответов и анализа экрана устанавливаются отдельно.
+          "@
+          gh release create $env:GITHUB_REF_NAME $setup --verify-tag --title "Аура $version" --notes $notes --latest
+          if ($LASTEXITCODE) { throw 'GitHub release publication failed.' }
