@@ -95,35 +95,75 @@ internal sealed partial class Island
 {
     private readonly MultilingualSpeech bilingualSpeech = new();
     private readonly CancellationTokenSource speechLifetime = new();
+    private readonly SemaphoreSlim speechQueue = new(1);
     private int queuedSpeech;
 
     private async Task ReceiveSpeech(string fallback, byte[] samples)
     {
-        if (closing || voice is null || voiceBusy || queuedSpeech >= 1) return;
+        var microphone = voice;
+        if (closing || microphone is null || voiceBusy || queuedSpeech >= 2) return;
+        var arrival = DateTimeOffset.Now;
+        var interactionAtArrival = interaction;
         queuedSpeech++;
-        var wasAddressed = AddressedVoice(fallback) is not null;
-        var allowedFollowup = wakePending;
+        await speechQueue.WaitAsync();
         try
         {
-            var fallbackCommand = AddressedVoice(fallback) ?? (allowedFollowup ? Voice.Normalize(fallback) : "");
-            var windowVerb = WindowSpeechVerb(fallbackCommand);
-            var vocabulary = windowVerb is null ? null :
+            if (closing || voice != microphone || voiceBusy) return;
+            var allowedFollowup = wakePending && arrival <= wakeUntil;
+            if (interactionAtArrival != interaction && !allowedFollowup) return;
+            var addressed = AddressedVoice(fallback);
+            if (addressed == "")
+            {
+                Hear(fallback);
+                return;
+            }
+
+            if (allowedFollowup)
+                DisplayAssistant(AssistantStage.Thinking, "Распознаю запрос…");
+
+            var fallbackCommand = addressed ?? (allowedFollowup ? Voice.Normalize(fallback) : "");
+            var vocabulary = WindowSpeechVerb(fallbackCommand) is null ? null :
                 $"{settings.Name}, Discord, Дискорд, Telegram, Steam, Chrome.";
-            var result = await bilingualSpeech.Recognize(samples, speechLifetime.Token, vocabulary);
-            if (closing || voice is null || voiceBusy) return;
-            var recognizedCommand = result is null ? null : AddressedVoice(result.Text);
-            if (recognizedCommand is not null && PreferWindowTranscript(fallbackCommand, recognizedCommand))
-                Hear(fallback, "ru");
-            else if (result is not null && (recognizedCommand is not null || allowedFollowup && !wasAddressed))
-                Hear(result.Text, result.Language);
-            else if (fallback.Length > 0) Hear(fallback, "ru");
+            MultilingualSpeech.Result? recognized = null;
+            try
+            {
+                recognized = await bilingualSpeech.Recognize(samples, speechLifetime.Token, vocabulary);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception) { /* The Russian decoder can still provide the transcript. */ }
+
+            if (closing || voice != microphone || voiceBusy) return;
+            var transcript = SelectSpeechTranscript(fallback, recognized, allowedFollowup);
+            if (transcript is not null)
+                Hear(transcript.Text, transcript.Language, allowedFollowup);
+            else if (allowedFollowup)
+            {
+                wakePending = true;
+                wakeUntil = DateTimeOffset.Now.AddSeconds(12);
+                DisplayAssistant(AssistantStage.Listening, "Не разобрал команду. Повтори, пожалуйста.");
+            }
         }
-        catch (OperationCanceledException) { }
-        catch (Exception)
+        finally
         {
-            if (!closing && voice is not null && fallback.Length > 0) Hear(fallback, "ru");
+            queuedSpeech--;
+            speechQueue.Release();
         }
-        finally { queuedSpeech--; }
+    }
+
+    private MultilingualSpeech.Result? SelectSpeechTranscript(string fallback, MultilingualSpeech.Result? recognized,
+        bool allowedFollowup)
+    {
+        var addressed = AddressedVoice(fallback);
+        var recognizedAddressed = recognized is null ? null : AddressedVoice(recognized.Text);
+        var fallbackCommand = addressed ?? (allowedFollowup ? Voice.Normalize(fallback) : "");
+        var recognizedCommand = recognizedAddressed ??
+            (allowedFollowup && recognized is not null ? Voice.Normalize(recognized.Text) : "");
+        if (recognized is not null &&
+            (recognizedCommand.Length > 0 && !PreferWindowTranscript(fallbackCommand, recognizedCommand) ||
+             recognizedAddressed == "" && fallbackCommand.Length == 0))
+            return recognized;
+        return !string.IsNullOrEmpty(addressed) || allowedFollowup && fallbackCommand.Length > 0
+            ? new MultilingualSpeech.Result(fallback, "ru") : null;
     }
 
     private static string? WindowSpeechVerb(string command)

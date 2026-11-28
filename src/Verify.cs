@@ -202,6 +202,24 @@ internal sealed partial class Island
                 $"Voice route for {phrase}: {assistantPopup?.Message}");
         }
 
+        Hear("Аура");
+        Check(wakePending && assistantPopup?.Message.Contains("Скажи команду") == true,
+            "confirmed name opens the follow-up window");
+        var followup = SelectSpeechTranscript("поставь видео на паузу",
+            new MultilingualSpeech.Result("Аура", "ru"), true);
+        Check(followup?.Text == "поставь видео на паузу",
+            "a name-only second transcript does not replace the follow-up command");
+        wakeUntil = DateTimeOffset.Now.AddSeconds(-1);
+        wakePending = false;
+        Hear(followup!.Text, followup.Language, acceptedFollowup: true);
+        await Task.Delay(500);
+        Check(assistantPopup?.Message.Contains("Медиакоманда: pause") == true,
+            "a command accepted in time completes after the listening window expires");
+        Check(SelectSpeechTranscript("поставь видео на паузу", null, false) is null,
+            "unaddressed speech outside the follow-up is ignored");
+        File.WriteAllText(Path.Combine(folder, "Команда после имени.txt"),
+            "Проверены отдельное обращение, сохранение команды и завершение после окончания окна ожидания.");
+
         await CheckSpokenReply("Аура, можешь сделать скрин?", "Команда скриншота распознана");
         await CheckSpokenReply("Аура, поставь видео на паузу", "Медиакоманда: pause");
         await CheckSpokenReply("Аура, включи следующий трек", "Медиакоманда: next");

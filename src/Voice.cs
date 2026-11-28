@@ -17,11 +17,10 @@ internal sealed class Voice : IDisposable
     private readonly WaveInEvent microphone;
     private readonly object gate = new();
     private bool disposed;
-    private bool previewSent, segmentBlocked;
-    private int packets;
+    private bool segmentBlocked;
     private readonly Queue<byte[]> captured = new();
 
-    public Voice(string path, Action<string, byte[]> phrase, Action<Exception> failed, Func<string> name, Action wakePreview, Func<bool> blocked)
+    public Voice(string path, Action<string, byte[]> phrase, Action<Exception> failed, Func<bool> blocked)
     {
         Vosk.Vosk.SetLogLevel(-1);
         model = new Model(path);
@@ -48,8 +47,6 @@ internal sealed class Voice : IDisposable
                         {
                             recognizer.Reset();
                             captured.Clear();
-                            previewSent = false;
-                            packets = 0;
                         }
                         segmentBlocked = true;
                         return;
@@ -60,23 +57,12 @@ internal sealed class Voice : IDisposable
                     var text = ReadSegment(recognizer, data.Buffer, data.BytesRecorded);
                     if (text is not null)
                     {
-                        previewSent = false;
-                        packets = 0;
                         var audio = captured.SelectMany(segment => segment).ToArray();
                         captured.Clear();
                         if (!segmentBlocked && (!string.IsNullOrWhiteSpace(text) || HasSpeechLevel(audio))) phrase(text, audio);
                         segmentBlocked = false;
                     }
-                    else if (!previewSent && ++packets % 3 == 0)
-                    {
-                        using var result = JsonDocument.Parse(recognizer.PartialResult());
-                        var partial = result.RootElement.GetProperty("partial").GetString() ?? "";
-                        if (AddressedTo(partial, name()) is not null)
-                        {
-                            previewSent = true;
-                            wakePreview();
-                        }
-                    }
+
                 }
                 catch (Exception error) { failed(error); }
             }

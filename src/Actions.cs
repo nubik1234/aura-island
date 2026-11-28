@@ -263,12 +263,7 @@ internal sealed partial class Island
             var next = await Task.Run(() => new Voice(ModelDirectory,
                 (text, audio) => Dispatcher.BeginInvoke(new Action(() => _ = ReceiveSpeech(text, audio))),
                 error => Dispatcher.BeginInvoke(new Action(() => VoiceError(error))),
-                () => settings.Name,
-                () => Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (!closing && voice is not null && !voiceBusy)
-                        SetAssistantStage(AssistantStage.Listening, "");
-                })), () => voiceBusy));
+                () => voiceBusy));
             if (closing) { next.Dispose(); return; }
             voice = next;
             settings.Listen = true;

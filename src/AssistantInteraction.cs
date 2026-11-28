@@ -100,11 +100,11 @@ internal sealed partial class Island
         assistantPopup.Top = Math.Max(usable.Top, Math.Min(Top + ActualHeight + 7, usable.Bottom - 240));
     }
 
-    private void Hear(string text, string language = "ru")
+    private void Hear(string text, string language = "ru", bool acceptedFollowup = false)
     {
-        if (voiceBusy || string.IsNullOrWhiteSpace(settings.Name)) return;
+        if (voiceBusy || string.IsNullOrWhiteSpace(settings.Name) || string.IsNullOrWhiteSpace(text)) return;
         var addressed = AddressedVoice(text);
-        if (addressed is null && (!wakePending || DateTimeOffset.Now > wakeUntil)) return;
+        if (addressed is null && !acceptedFollowup && (!wakePending || DateTimeOffset.Now > wakeUntil)) return;
         var current = ++interaction;
         if (addressed is not null)
         {
@@ -113,7 +113,7 @@ internal sealed partial class Island
             if (addressed.Length == 0)
             {
                 heardRequest = "";
-                SetAssistantStage(AssistantStage.Listening, "");
+                SetAssistantStage(AssistantStage.Listening, "Скажи команду или задай вопрос.");
                 Refresh();
                 return;
             }
