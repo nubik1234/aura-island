@@ -26,6 +26,7 @@
     const author = document.querySelector("ytd-watch-metadata #channel-name a")?.textContent.trim() ||
       current?.artist || "YouTube";
     const preview = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+    window.postMessage({kind:"aura-browser-track", title, artist:author, image:preview, type:"video"}, location.origin);
     const key = id + "\n" + title + "\n" + author;
     if (key === previous && current?.title === title &&
         current.artwork.some(image => image.src === preview)) return;

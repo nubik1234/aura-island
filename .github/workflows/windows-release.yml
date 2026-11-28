@@ -80,5 +80,6 @@ jobs:
           "@
           if ($version -eq "1.1.0") { $notes += "`n`nИсправлено нахождение голосовых моделей. Добавлены настраиваемый хоткей, ежедневные напоминания и напоминания по запуску приложений." }
           if ($version -eq "1.1.1") { $notes += "`n`nТаймер и напоминания больше не открывают всплывающие окна Windows. В параметрах появилась инструкция по установке расширения браузера." }
+          if ($version -eq "1.2.0") { $notes += " Кнопка обновления теперь на главной. Добавлены окно прогресса и прямой канал для Яндекс Музыки и YouTube. Для канала установите Aura-Browser.crx версии 1.5." }
           gh release create $env:GITHUB_REF_NAME $setup "src/Browser/Aura-Browser.crx" --verify-tag --title "Аура $version" --notes $notes --latest
           if ($LASTEXITCODE) { throw 'GitHub release publication failed.' }

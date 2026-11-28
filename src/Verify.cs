@@ -113,6 +113,26 @@ internal sealed partial class Island
             group.Entries.Length > 0 && group.Entries[0].Edit.CanExecute(null) && group.Entries[0].Remove.CanExecute(null),
             "launcher offers shortcut edit and remove");
         Navigate("Обзор");
+        StartBrowserBridge();
+        Check(browserBridge is not null, "browser bridge starts without administrator privileges");
+        using (var client = new System.Net.Http.HttpClient())
+        {
+            const string address = "http://127.0.0.1:43187/aura/";
+            using var disallowed = await client.PostAsync(address, new System.Net.Http.StringContent("{}"));
+            Check((int)disallowed.StatusCode == 403, "browser bridge rejects ordinary websites");
+            using var request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, address);
+            request.Headers.Add("Origin", BridgeOrigin);
+            request.Content = new System.Net.Http.StringContent(System.Text.Json.JsonSerializer.Serialize(
+                new { title = "Sub-Floor", artist = "Forsch", type = "audio" }));
+            using var accepted = await client.SendAsync(request);
+            Check((int)accepted.StatusCode == 204, "browser bridge accepts the extension origin");
+            await Task.Delay(150);
+            Check(BrowserBridgeActive && MediaTitle == "Sub-Floor" && MediaSubtitle.Contains("Forsch"),
+                "direct browser title appears in the island");
+        }
+        browserBridge?.Close();
+        browserTrackExpires = DateTimeOffset.MinValue;
+        File.WriteAllText(Path.Combine(folder, "Браузерный канал.txt"), "Передача названия и исполнителя проверена.");
         Check(TryVolumePhrase("сделай потише музыку", out var change, out var absolute, out var system)
             && change == -10 && !absolute && !system, "relative music volume");
         Check(TryVolumePhrase("поставь громкость на 35", out change, out absolute, out system)

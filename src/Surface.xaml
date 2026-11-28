@@ -114,6 +114,8 @@
      <StackPanel Grid.Column="2" HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="Favorites" Content="☰" Width="36" Height="34" Padding="0" ToolTip="Понравившиеся треки"/><Button x:Name="Repeat" Content="↻" Width="36" Height="34" Padding="0" Margin="0" ToolTip="Повтор"/></StackPanel>
     </Grid>
    </StackPanel></Border>
+   <Button x:Name="OverviewUpdate" Content="Проверить обновления" HorizontalAlignment="Left"
+           Visibility="Collapsed" Margin="0,0,0,4"/>
    <Border x:Name="FavoritesPanel" Visibility="Collapsed" Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Понравившиеся треки" Style="{StaticResource Heading}"/><ItemsControl x:Name="FavoriteRows" ItemTemplate="{DynamicResource FavoriteRow}"/><TextBlock x:Name="EmptyFavorites" Text="Список пока пуст" Foreground="{DynamicResource ThemeDim}"/></StackPanel></Border>
    <TextBlock x:Name="Status" Style="{StaticResource Caption}" Margin="5,0,0,0"/>
   </StackPanel>

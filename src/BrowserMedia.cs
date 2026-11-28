@@ -75,12 +75,16 @@ internal sealed partial class Island
     }
 
     private string MediaTitle =>
+        BrowserBridgeActive ? browserTrack :
         BrowserAudioOnly ? $"Воспроизведение · {audibleBrowser}" :
         track.Length > 0 ? track :
         playing && mediaSourceLabel.Length > 0 ? $"Воспроизведение · {mediaSourceLabel}" :
         playing ? (mediaVideo ? "Воспроизводится видео" : "Воспроизведение") : "Нет активного плеера";
 
-    private string MediaSubtitle => BrowserAudioOnly ? "Браузер воспроизводит звук · название недоступно" :
+    private string MediaSubtitle => BrowserBridgeActive
+        ? string.Join(" · ", new[] { browserArtist, browserVideo ? "YouTube" : "Яндекс Музыка" }
+            .Where(label => label.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+        : BrowserAudioOnly ? "Браузер воспроизводит звук · название недоступно" :
         mediaSourceLabel.Length > 0
         ? string.Join(" · ", new[] { artist, mediaVideo ? "Видео" : "", mediaSourceLabel }
             .Where(value => value.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase))

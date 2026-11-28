@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Аура — Яндекс Музыка и YouTube",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Передаёт названия и обложки воспроизводимых треков и видео в плеер Windows.",
   "content_scripts": [
     {
@@ -40,6 +40,26 @@
       "run_at": "document_idle",
       "world": "MAIN",
       "all_frames": true
+    },
+    {
+      "matches": [
+        "https://music.yandex.ru/*",
+        "https://music.yandex.com/*",
+        "https://music.yandex.kz/*",
+        "https://music.yandex.by/*",
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "bridge-relay.js"
+      ],
+      "run_at": "document_start"
     }
-  ]
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "bridge-worker.js"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7dlPNcO5Cbkh/tiSJTTLn6oDVq3zTyYYDtybMQaqTm051x+UNs8X13Z/URzBGkpuHIOjLiYhTP4O8OU/bUbB9ZFaVlAveXPzDiSisH7DujhZxhfLAbQgtlc2PKraktVJaTHHzIdavB+SIz3/0itojDZxzWx9ilG+JNcEpva8UISOikvegfL7CMQNb+4GKsbFPrfEYDZNuBvgG/SRIRcq+gmJfoIae+ZQKf/G7Kp3pDOuxHdx8eBt7Z+qO5Lg/3GcGVxkAG0EosYxkQLRRtzRIjm2aeJY6pb+q+oo9+dhZrQeC/fLAhAJjCeXmrsQ4afKETnXqvLiwXinscrk6wvNxwIDAQAB"
 }

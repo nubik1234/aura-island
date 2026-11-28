@@ -38,6 +38,7 @@ internal sealed partial class Island
 
     private void ConfigureOverview(FrameworkElement view)
     {
+        ConfigureOverviewUpdate(view);
         clockLabel = At<TextBlock>(view, "Clock");
         detailLabel = At<TextBlock>(view, "Date");
         weatherLabel = At<TextBlock>(view, "Weather");

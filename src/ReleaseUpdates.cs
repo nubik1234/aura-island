@@ -29,9 +29,25 @@ internal sealed partial class Island
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(item => item.Key == "AuraReleaseRepository")?.Value ?? "";
 
+    private Button? overviewUpdateButton;
+    private bool UpdatesEnabled => ReleaseRepository.Length != 0 &&
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "install.ini"));
+
+    private void ConfigureOverviewUpdate(FrameworkElement view)
+    {
+        overviewUpdateButton = Bind(view, "OverviewUpdate", () => _ = CheckUpdates(true));
+        overviewUpdateButton.Visibility = UpdatesEnabled ? Visibility.Visible : Visibility.Collapsed;
+        if (notifiedVersion is not null) overviewUpdateButton.Content = $"Обновить до {notifiedVersion}";
+    }
+
+    private void UpdateButtonText(string text)
+    {
+        if (overviewUpdateButton is not null) overviewUpdateButton.Content = text;
+    }
+
     private void ConfigureUpdates(Forms.ContextMenuStrip menu)
     {
-        if (ReleaseRepository.Length == 0 || !File.Exists(Path.Combine(AppContext.BaseDirectory, "install.ini"))) return;
+        if (!UpdatesEnabled) return;
         updateMenu = new Forms.ToolStripMenuItem("Проверить обновления", null, (_, _) => { _ = CheckUpdates(true); });
         menu.Items.Insert(menu.Items.Count - 1, updateMenu);
         tray!.BalloonTipClicked += (_, _) => { if (notifiedVersion is not null) _ = CheckUpdates(true); };
@@ -62,10 +78,13 @@ internal sealed partial class Island
                 new Version(current.Major, current.Minor, current.Build));
             if (update is null)
             {
+                notifiedVersion = null;
+                UpdateButtonText("Проверить обновления");
                 if (manual) MessageBox.Show("Подходящих обновлений пока нет.", "Аура");
                 return;
             }
             if (updateMenu is not null) updateMenu.Text = $"Обновить Ауру до {update.Version}";
+            UpdateButtonText($"Обновить до {update.Version}");
             if (manual)
             {
                 if (ConfirmUpdate(update.Version)) await InstallUpdate(update);
@@ -129,6 +148,7 @@ internal sealed partial class Island
         Directory.CreateDirectory(directory);
         var file = Path.Combine(directory, InstallerName);
         if (updateMenu is not null) updateMenu.Text = "Загрузка обновления…";
+        UpdateButtonText("Загрузка обновления…");
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(30));
@@ -139,12 +159,19 @@ internal sealed partial class Island
             {
                 var buffer = new byte[131072];
                 long received = 0;
+                var percent = -1;
                 int count;
                 while ((count = await input.ReadAsync(buffer, timeout.Token)) > 0)
                 {
                     received += count;
                     if (received > update.Size) throw new IOException("Unexpected update size");
                     await output.WriteAsync(buffer.AsMemory(0, count), timeout.Token);
+                    var progress = (int)(received * 100 / update.Size);
+                    if (progress != percent)
+                    {
+                        percent = progress;
+                        UpdateButtonText($"Загрузка обновления · {percent}%");
+                    }
                 }
                 if (received != update.Size) throw new IOException("Incomplete update");
             }
@@ -163,7 +190,11 @@ internal sealed partial class Island
         }
         finally
         {
-            if (!closing && updateMenu is not null) updateMenu.Text = $"Обновить Ауру до {update.Version}";
+            if (!closing)
+            {
+                if (updateMenu is not null) updateMenu.Text = $"Обновить Ауру до {update.Version}";
+                UpdateButtonText($"Обновить до {update.Version}");
+            }
         }
     }
 }

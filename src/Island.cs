@@ -148,6 +148,7 @@ internal sealed partial class Island : Window
             if (string.IsNullOrWhiteSpace(settings.Name)) AskAssistantName();
             ticker.Start();
             mediaTicker.Start();
+            StartBrowserBridge();
             _ = RefreshMedia();
             if (settings.City.Length > 0) _ = RefreshWeather(settings.City);
             if (settings.Listen) _ = SetVoice(true);
@@ -163,6 +164,7 @@ internal sealed partial class Island : Window
             assistantDismiss?.Stop();
             answerRequest?.Cancel();
             updateTimer?.Stop();
+            browserBridge?.Close();
             var popup = assistantPopup;
             assistantPopup = null;
             popup?.Close();
@@ -459,7 +461,7 @@ internal sealed partial class Island : Window
         var now = DateTime.Now;
         var remaining = Remaining;
         var activeBanner = DateTimeOffset.Now < bannerUntil ? banner : "";
-        var musicPriority = playing || audibleMetadata || BrowserAudioOnly || DateTimeOffset.Now < keepMusicUntil && compactTrack.Length > 0;
+        var musicPriority = BrowserBridgeActive || playing || audibleMetadata || BrowserAudioOnly || DateTimeOffset.Now < keepMusicUntil && compactTrack.Length > 0;
         var desiredWidth = alarmRinging ? 365 : musicPriority && timerSet ? 425 : activeBanner.Length > 0 || musicPriority ? 365 : timerSet ? 310 : Small;
         if (compactWidth != desiredWidth)
         {
@@ -473,13 +475,13 @@ internal sealed partial class Island : Window
             }
         }
         brandName.Text = settings.Name;
-        var displayArt = BrowserAudioOnly ? null : audibleMetadata || playing && metadataSource == lastPlayingSource ? art : compactArt;
+        var displayArt = BrowserBridgeActive ? browserArtwork : BrowserAudioOnly ? null : audibleMetadata || playing && metadataSource == lastPlayingSource ? art : compactArt;
         compactBadge.Source = alarmRinging ? ThemedIcon("timer") : musicPriority ? displayArt ?? ThemedIcon("play") : ThemedIcon(wakePending ? "mic" : "aura");
         compactWave.Active = musicPriority && !alarmRinging;
         compactWave.Visibility = compactWave.Active ? Visibility.Visible : Visibility.Collapsed;
-        if (wave is not null) wave.Active = playing || audibleMetadata || BrowserAudioOnly;
+        if (wave is not null) wave.Active = BrowserBridgeActive || playing || audibleMetadata || BrowserAudioOnly;
         compactTitle.Text = alarmRinging ? "Таймер · нажми, чтобы выключить звук" : musicPriority
-            ? playing || audibleMetadata || BrowserAudioOnly ? MediaTitle : compactTrack.Length > 0 ? compactTrack : "Музыка"
+            ? BrowserBridgeActive || playing || audibleMetadata || BrowserAudioOnly ? MediaTitle : compactTrack.Length > 0 ? compactTrack : "Музыка"
             : activeBanner.Length > 0 ? activeBanner : settings.Name;
         compactInfo.Text = timerSet ? $"{now:HH:mm}   ·   {Format(remaining)}" : now.ToString("HH:mm");
         atmosphere.Set(weatherSky, opened && screen == "Обзор");
@@ -509,7 +511,7 @@ internal sealed partial class Island : Window
         RefreshMusicButtons();
         if (trackLabel is not null) trackLabel.Text = MediaTitle;
         if (artistLabel is not null) artistLabel.Text = MediaSubtitle;
-        if (cover is not null) cover.Source = BrowserAudioOnly ? null : art;
+        if (cover is not null) cover.Source = BrowserBridgeActive ? browserArtwork : BrowserAudioOnly ? null : art;
         if (playIcon is not null) playIcon.Source = ThemedIcon(playing ? "pause" : "play", onAccent: true);
         if (seek is not null)
         {
