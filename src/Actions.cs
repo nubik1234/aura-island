@@ -123,7 +123,6 @@ internal sealed partial class Island
         Announce(message);
         if (focus.IsRunning || verify || !settings.ReminderNotifications) return;
         if (!alarmRinging) PlayReminderSound();
-        tray?.ShowBalloonTip(5500, settings.Name, message, System.Windows.Forms.ToolTipIcon.Info);
     }
 
     private void TimerStart()

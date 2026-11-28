@@ -119,6 +119,15 @@ internal sealed partial class Island
             && change == 35 && absolute && !system, "absolute music volume");
         Navigate("Параметры");
         var appearance = (FrameworkElement)page.Content;
+        var browserGuide = At<Border>(appearance, "BrowserExtensionGuide");
+        var guideButton = At<Button>(appearance, "ShowBrowserExtensionGuide");
+        Check(browserGuide.Visibility == Visibility.Collapsed, "browser guide starts collapsed");
+        guideButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(browserGuide.Visibility == Visibility.Visible, "browser guide opens");
+        guideButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(browserGuide.Visibility == Visibility.Collapsed, "browser guide closes");
+        File.WriteAllText(Path.Combine(folder, "Инструкция браузера.txt"), "Инструкция открывается и закрывается.");
+
         At<Slider>(appearance, "Transparency").Value = .42;
         Check(Math.Abs(shell.Opacity - .42) < .001, "live opacity slider");
         DisplayAssistant(AssistantStage.Done, "Проверка оформления");
@@ -293,7 +302,7 @@ internal sealed partial class Island
         Tick();
         Check(settings.Reminders.All(item => item.Text != "Контрольное напоминание"), "due reminder fired once");
         await Task.Delay(650);
-        Check(assistantPopup?.Message.Contains("Контрольное напоминание") == true, "due reminder shown");
+        Check(banner.Contains("Контрольное напоминание"), "due reminder stays inside the island");
         Check(TryRecognizeSite("ютуб", "ютуб", out var youtube) && youtube == "https://www.youtube.com/" &&
             TryRecognizeSite("example точка com", "example точка com", out var website) && website == "https://example.com/",
             "recognized spoken sites");

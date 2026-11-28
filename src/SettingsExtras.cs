@@ -61,11 +61,20 @@ internal sealed partial class Island
         reminders.Click += (_, _) => { settings.ReminderNotifications = reminders.IsChecked == true; Save(); };
         Bind(view, "TestNotification", () =>
         {
-            if (!settings.ReminderNotifications) { Announce("Включи уведомления Ауры, чтобы проверить их"); return; }
-            if (focus.IsRunning) { Announce("В сеансе фокуса звук и всплывающие уведомления выключены"); return; }
-            Notify("Проверка уведомлений Ауры");
+            if (!settings.ReminderNotifications) { Announce("Включи звук напоминаний, чтобы проверить его"); return; }
+            if (focus.IsRunning) { Announce("В сеансе фокуса звук напоминаний выключен"); return; }
+            Notify("Проверка звука напоминаний");
         });
         Bind(view, "InstallBrowserExtension", OpenBrowserExtensionInstall);
+        var guide = At<Border>(view, "BrowserExtensionGuide");
+        var guideToggle = At<Button>(view, "ShowBrowserExtensionGuide");
+        guideToggle.Click += (_, _) =>
+        {
+            var show = guide.Visibility != Visibility.Visible;
+            guide.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            guideToggle.Content = show ? "Скрыть инструкцию" : "Как установить расширение";
+            if (show) guide.BringIntoView();
+        };
     }
 
     private void OpenBrowserExtensionInstall()

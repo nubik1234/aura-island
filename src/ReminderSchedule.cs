@@ -64,7 +64,6 @@ internal sealed partial class Island
         messages.Reverse();
         var message = string.Join(Environment.NewLine, messages);
         Notify(message);
-        SetAssistantStage(AssistantStage.Done, "Напоминание: " + message);
         if (screen == "Заметки" && journalTab == 2) Navigate("Заметки");
     }
 

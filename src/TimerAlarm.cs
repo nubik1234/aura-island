@@ -28,8 +28,6 @@ internal sealed partial class Island
             {
                 Announce("Не удалось воспроизвести сигнал таймера");
             }
-            tray?.ShowBalloonTip(6500, settings.Name, message + ". Нажми на островок, чтобы выключить звук.",
-                System.Windows.Forms.ToolTipIcon.Info);
         }
         Announce(message);
     }

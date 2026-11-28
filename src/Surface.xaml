@@ -303,9 +303,18 @@
   <StackPanel><TextBlock Text="Параметры" Style="{StaticResource Heading}"/>
    <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Имя помощника" FontSize="18"/><TextBlock x:Name="Example" Style="{StaticResource Caption}"/><WrapPanel><TextBox x:Name="Name" Width="165" MaxLength="48"/><Button x:Name="SaveName" Content="Применить имя" Style="{StaticResource Accent}"/></WrapPanel></StackPanel></Border>
    <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Внешний вид" FontSize="18" Margin="0,0,0,8"/><WrapPanel><Button x:Name="Theme0" Content="Аметист"/><Button x:Name="Theme1" Content="Сирень"/><Button x:Name="Theme2" Content="Орхидея"/><Button x:Name="Theme3" Content="Зелёный"/><Button x:Name="Theme4" Content="Жёлтый"/><Button x:Name="Theme5" Content="Чёрный"/><Button x:Name="Theme6" Content="Синий"/><Button x:Name="Background" Content="Свой фон"/><Button x:Name="Clear" Content="Убрать фон"/></WrapPanel><DockPanel Margin="0,10,0,4"><TextBlock Text="Непрозрачность" Width="130" Foreground="{DynamicResource ThemeDim}"/><Slider x:Name="Transparency" Minimum=".20" Maximum="1" Width="155" HorizontalAlignment="Left" IsMoveToPointEnabled="True" SmallChange=".05" LargeChange=".1"/><TextBlock x:Name="OpacityValue" Margin="9,0,0,0"/></DockPanel><CheckBox x:Name="Fullscreen" Content="Скрывать в полноэкранных приложениях"/><CheckBox x:Name="Notifications" Content="Уведомления Telegram и Discord"/><WrapPanel Margin="0,8"><TextBox x:Name="City" Width="158"/><Button x:Name="WeatherCity" Content="Город для погоды"/></WrapPanel><TextBlock Text="Горячая клавиша" Style="{StaticResource Caption}"/><TextBox x:Name="HotkeyCapture" IsReadOnly="True" Width="185" HorizontalAlignment="Left" ToolTip="Нажми здесь и введи сочетание клавиш"/><TextBlock x:Name="Hotkey" Style="{StaticResource Caption}"/>
-    <CheckBox x:Name="ReminderNotifications" Content="Всплывающие окна и звук напоминаний Ауры"/>
+    <CheckBox x:Name="ReminderNotifications" Content="Звук напоминаний Ауры"/>
     <TextBlock Text="Telegram и Discord показываются в островке, когда Windows разрешает доступ к их уведомлениям." Style="{StaticResource Caption}"/>
-    <WrapPanel><Button x:Name="TestNotification" Content="Проверить уведомления"/><Button x:Name="InstallBrowserExtension" Content="Установить расширение браузера"/></WrapPanel></StackPanel></Border><TextBlock x:Name="Status" Style="{StaticResource Caption}"/>
+    <WrapPanel><Button x:Name="TestNotification" Content="Проверить звук"/><Button x:Name="InstallBrowserExtension" Content="Открыть расширение"/><Button x:Name="ShowBrowserExtensionGuide" Content="Как установить расширение"/></WrapPanel>
+    <Border x:Name="BrowserExtensionGuide" Visibility="Collapsed" Background="{DynamicResource ThemeField}" CornerRadius="12" Padding="12" Margin="0,8,0,0">
+     <StackPanel>
+      <TextBlock Text="Установка в Яндекс Браузер" FontWeight="SemiBold" Foreground="{DynamicResource ThemeInk}"/>
+      <TextBlock Text="1. Нажми «Открыть расширение». Аура выделит файл Aura-Browser.crx в Проводнике." Style="{StaticResource Caption}"/>
+      <TextBlock Text="2. Открой browser://tune в Яндекс Браузере, если страница дополнений не открылась сама." Style="{StaticResource Caption}"/>
+      <TextBlock Text="3. Перетащи файл из Проводника на страницу дополнений и подтверди установку. Проверь, что расширение включено." Style="{StaticResource Caption}"/>
+      <TextBlock Text="4. Обнови вкладку с музыкой или видео и запусти воспроизведение. Расширение помогает передать Ауре название и обложку, если они доступны." Style="{StaticResource Caption}"/>
+     </StackPanel>
+    </Border></StackPanel></Border><TextBlock x:Name="Status" Style="{StaticResource Caption}"/>
   </StackPanel>
  </DataTemplate>
 </ResourceDictionary>
