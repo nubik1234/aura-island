@@ -202,6 +202,9 @@ internal sealed partial class Island
                 $"Voice route for {phrase}: {assistantPopup?.Message}");
         }
 
+        await CheckSpokenReply("Аура, можешь сделать скрин?", "Команда скриншота распознана");
+        await CheckSpokenReply("Аура, поставь видео на паузу", "Медиакоманда: pause");
+        await CheckSpokenReply("Аура, включи следующий трек", "Медиакоманда: next");
         await CheckSpokenReply("Аура, открою яндекс музыку", "Открываю");
         await CheckSpokenReply("Аура, включи понравившиеся третья", "aura_action=liked");
         await CheckSpokenReply("Аура, включил лучший плейлист", "aura_action=playlist");

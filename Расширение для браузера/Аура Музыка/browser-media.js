@@ -90,8 +90,14 @@
       shuffle:/перемеш|случайн|shuffle/i, repeat:/повтор|repeat/i, pause:/пауза|^pause$/i, toggle:/пауза|воспроизведени|воспроизвести|слушать|^(?:play|pause)$/i};
     const label = labels[command.action];
     if (!label) return;
-    const button = Array.from(root.querySelectorAll("button")).find(item => !item.disabled && item.getClientRects().length &&
-      label.test(item.getAttribute("aria-label") || item.title || ""));
+    const button = Array.from(root.querySelectorAll('button,[role="button"]')).find(item =>
+      !item.disabled && item.getAttribute("aria-disabled") !== "true" && item.getClientRects().length &&
+      label.test(item.getAttribute("aria-label") || item.title || item.getAttribute("data-tooltip-content") || ""));
+    if (!button && command.action === "toggle" && media) {
+      if (media.paused) media.play().catch(() => {});
+      else media.pause();
+      return;
+    }
     if (button) button.click();
     else if (media && command.action === "pause") media.pause();
     else if (media && command.action === "play") media.play().catch(() => {});

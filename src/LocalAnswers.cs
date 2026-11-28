@@ -80,7 +80,8 @@ internal sealed partial class LocalAnswers : IDisposable
             var path = Path.Combine(folder.FullName, "Локальный ИИ", name);
             if (File.Exists(path)) return path;
         }
-        return null;
+        var downloaded = Path.Combine(ModelDirectory, name);
+        return File.Exists(downloaded) ? downloaded : null;
     }
 
     // Some Windows builds of the inference backend require an ASCII path.

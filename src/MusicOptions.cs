@@ -103,7 +103,7 @@ internal sealed partial class Island
             MediaPlaybackAutoRepeatMode.None => "Повтор выключен",
             _ => "Повтор зависит от плеера"
         };
-        shuffle.IsEnabled = repeat.IsEnabled = BrowserControlsAvailable || mediaSession is not null && !changingMusicMode && !BrowserAudioOnly;
+        shuffle.IsEnabled = repeat.IsEnabled = BrowserControlsAvailable && !browserVideo || mediaSession is not null && !changingMusicMode && !BrowserAudioOnly;
     }
 
     private static MediaPlaybackAutoRepeatMode NextRepeat(MediaPlaybackAutoRepeatMode? mode) => mode switch

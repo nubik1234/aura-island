@@ -187,6 +187,7 @@ internal sealed partial class Island
 
     private async Task<string> Screenshot()
     {
+        if (verify) return "Команда скриншота распознана";
         if (capturing) return "Снимок уже делается";
         capturing = true;
         var visible = IsVisible;
@@ -194,11 +195,11 @@ internal sealed partial class Island
         {
             Hide();
             await Task.Delay(225);
-            Desktop.Capture();
+            var path = await Task.Run(Desktop.Capture);
             settings.Today.Screenshots++;
             Save();
             Announce("Снимок сохранён");
-            return "Снимок сохранён";
+            return $"Снимок сохранён: {path}";
         }
         catch (Exception) { Announce("Не удалось сохранить снимок"); return "Не удалось сохранить снимок"; }
         finally
@@ -299,6 +300,10 @@ internal sealed partial class Island
             case "включи предыдущий трек":
             case "переключи на предыдущий трек":
             case "предыдущий трек": ShowCommandResult(MediaControl("previous"), current); return;
+            case "поставь видео на паузу":
+            case "поставь ролик на паузу":
+            case "останови видео":
+            case "пауза ютуб":
             case "останови музыку":
             case "останови воспроизведение":
             case "выключи музыку":
@@ -307,6 +312,7 @@ internal sealed partial class Island
             case "поставь музыку на паузу":
             case "пауза музыки": ShowCommandResult(MediaControl("pause"), current); return;
             case "включи музыку":
+            case "продолжи видео":
             case "продолжи музыку": ShowCommandResult(MediaControl("play"), current); return;
             case "выключи сигнал":
             case "останови сигнал":
@@ -325,6 +331,14 @@ internal sealed partial class Island
             case "останови секундомер": stopwatch.Stop(); Announce($"Секундомер   {Format(stopwatch.Elapsed)}"); return;
             case "включи фокус": if (!focus.IsRunning) ToggleFocus(); return;
             case "выключи фокус": if (focus.IsRunning) ToggleFocus(); return;
+            case "сделай скрин":
+            case "сними экран":
+            case "сфотографируй экран":
+            case "сделать скрин":
+            case "сделать скриншот":
+            case "сделать снимок экрана":
+            case "take a screenshot":
+            case "take screenshot":
             case "сделай скриншот":
             case "сделай снимок экрана": ShowCommandResult(Screenshot(), current); return;
             case "покажи итоги": Reveal(); Navigate("Итоги"); return;
@@ -563,7 +577,14 @@ internal sealed partial class Island
         if (verify && !liveCheck) return $"Медиакоманда: {action}";
         if (QueueBrowserCommand(action)) return "Передаю команду в браузер";
         var current = mediaSession;
-        if (action == "pause" && mediaManager is not null)
+        if (BrowserAudioOnly && mediaManager is not null)
+        {
+            var browserSessions = mediaManager.GetSessions()
+                .Where(item => BrowserName(item.SourceAppUserModelId) == audibleBrowser).Take(2).ToArray();
+            if (browserSessions.Length == 1) current = browserSessions[0];
+            else if (current is not null && BrowserName(current.SourceAppUserModelId) != audibleBrowser) current = null;
+        }
+        if (!BrowserAudioOnly && action == "pause" && mediaManager is not null)
         {
             current = mediaManager.GetSessions().FirstOrDefault(session =>
                 Voice.Normalize(session.SourceAppUserModelId).Replace(" ", "") == "ruyandexdesktopmusic" &&
@@ -571,7 +592,7 @@ internal sealed partial class Island
         }
         if (BrowserAudioOnly && current is null)
         {
-            const string message = "Управление доступно в самом браузере";
+            const string message = "Браузер не передал управление. Проверь, что расширение Ауры включено, и обнови вкладку.";
             Announce(message);
             return message;
         }

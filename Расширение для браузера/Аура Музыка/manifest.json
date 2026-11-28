@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Аура — Яндекс Музыка и YouTube",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Передаёт названия и обложки воспроизводимых треков и видео в плеер Windows.",
   "content_scripts": [
     {

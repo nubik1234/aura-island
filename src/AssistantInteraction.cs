@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -151,6 +152,8 @@ internal sealed partial class Island
 
     private string? QuickAnswer(string question)
     {
+        if (Regex.IsMatch(question, @"^(?:купи|закажи)\s+"))
+            return "Я могу записать покупку в список дел. Скажи «добавь в список дел купить …».";
         if (LocalMath.TryAnswer(question) is { } calculation) return calculation;
         if (question is "кто ты" or "как тебя зовут") return $"Я {settings.Name}, твой помощник в Windows.";
         if (question is "что ты умеешь" or "что умеешь") return
@@ -200,7 +203,7 @@ internal sealed partial class Island
         catch (FileNotFoundException)
         {
             if (!closing && current == interaction)
-                SetAssistantStage(AssistantStage.Error, "Локальная модель недоступна. Вопросы о погоде, делах и компьютере доступны.");
+                SetAssistantStage(AssistantStage.Error, "Для свободных вопросов установи модель ответов в разделе «Параметры». Команды для компьютера и списки дел доступны сразу.");
         }
         catch (Exception)
         {

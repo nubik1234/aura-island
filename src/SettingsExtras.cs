@@ -10,6 +10,8 @@ namespace Aura;
 
 internal sealed partial class Island
 {
+    private bool downloadingAnswerModel;
+
     private void ConfigureSettingsExtras(FrameworkElement view)
     {
         var hotkey = At<TextBox>(view, "HotkeyCapture");
@@ -65,6 +67,35 @@ internal sealed partial class Island
             if (focus.IsRunning) { Announce("В сеансе фокуса звук напоминаний выключен"); return; }
             Notify("Проверка звука напоминаний");
         });
+        var modelButton = At<Button>(view, "DownloadAnswerModel");
+        void RefreshModelButton()
+        {
+            modelButton.IsEnabled = !downloadingAnswerModel && !LocalAnswers.HasTextModel;
+            modelButton.Content = LocalAnswers.HasTextModel ? "Модель ответов установлена" :
+                downloadingAnswerModel ? "Модель скачивается…" : "Скачать модель ответов · 1,12 ГБ";
+        }
+        RefreshModelButton();
+        modelButton.Click += async (_, _) =>
+        {
+            if (downloadingAnswerModel) return;
+            downloadingAnswerModel = true;
+            RefreshModelButton();
+            try
+            {
+                await LocalAnswers.DownloadTextModel(speechLifetime.Token);
+                if (!closing) Announce("Модель ответов установлена");
+            }
+            catch (Exception error) when (error is IOException or System.Net.Http.HttpRequestException or
+                UnauthorizedAccessException or OperationCanceledException)
+            {
+                if (!closing) Announce("Не удалось скачать модель. Проверь интернет и свободное место на диске.");
+            }
+            finally
+            {
+                downloadingAnswerModel = false;
+                if (!closing) RefreshModelButton();
+            }
+        };
         Bind(view, "InstallBrowserExtension", OpenBrowserExtensionInstall);
         var guide = At<Border>(view, "BrowserExtensionGuide");
         var guideToggle = At<Button>(view, "ShowBrowserExtensionGuide");

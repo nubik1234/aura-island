@@ -21,11 +21,11 @@ internal sealed partial class Island
     private BrowserCommand? browserCommand;
     private sealed record BrowserCommand(int Tab, string Action, double Seconds, double Fraction, DateTimeOffset Expires);
 
-    private bool BrowserControlsAvailable => BrowserBridgeActive && browserTab >= 0 && !browserVideo;
+    private bool BrowserControlsAvailable => BrowserBridgeActive && browserTab >= 0;
 
     private bool QueueBrowserCommand(string action, double seconds = 0)
     {
-        if (!BrowserControlsAvailable) return false;
+        if (!BrowserControlsAvailable || browserVideo && action is ("shuffle" or "repeat")) return false;
         var fraction = browserDuration > TimeSpan.Zero ? Math.Clamp(seconds / browserDuration.TotalSeconds, 0, 1) : 0;
         browserCommand = new BrowserCommand(browserTab, action, seconds, fraction, DateTimeOffset.UtcNow.AddSeconds(5));
         return true;
