@@ -123,12 +123,22 @@ internal sealed partial class Island
             using var request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, address);
             request.Headers.Add("Origin", BridgeOrigin);
             request.Content = new System.Net.Http.StringContent(System.Text.Json.JsonSerializer.Serialize(
-                new { title = "Sub-Floor", artist = "Forsch", type = "audio" }));
+                new { title = "Sub-Floor", artist = "Forsch", type = "audio", tab = 7, duration = 240, position = 30 }));
             using var accepted = await client.SendAsync(request);
             Check((int)accepted.StatusCode == 204, "browser bridge accepts the extension origin");
             await Task.Delay(150);
             Check(BrowserBridgeActive && MediaTitle == "Sub-Floor" && MediaSubtitle.Contains("Forsch"),
                 "direct browser title appears in the island");
+            Check(browserDuration.TotalSeconds == 240 && browserPosition.TotalSeconds == 30 &&
+                QueueBrowserCommand("seek", 120), "browser timing and seek are available");
+            using var poll = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, address);
+            poll.Headers.Add("Origin", BridgeOrigin);
+            poll.Content = new System.Net.Http.StringContent(
+                System.Text.Json.JsonSerializer.Serialize(new { title = "Sub-Floor", tab = 7, duration = 240 }));
+            using var queued = await client.SendAsync(poll);
+            using var result = System.Text.Json.JsonDocument.Parse(await queued.Content.ReadAsStringAsync());
+            Check(result.RootElement.GetProperty("action").GetString() == "seek" &&
+                result.RootElement.GetProperty("fraction").GetDouble() == .5, "browser command reaches its tab");
         }
         browserBridge?.Close();
         browserTrackExpires = DateTimeOffset.MinValue;

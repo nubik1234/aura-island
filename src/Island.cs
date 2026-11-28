@@ -479,7 +479,7 @@ internal sealed partial class Island : Window
         compactBadge.Source = alarmRinging ? ThemedIcon("timer") : musicPriority ? displayArt ?? ThemedIcon("play") : ThemedIcon(wakePending ? "mic" : "aura");
         compactWave.Active = musicPriority && !alarmRinging;
         compactWave.Visibility = compactWave.Active ? Visibility.Visible : Visibility.Collapsed;
-        if (wave is not null) wave.Active = BrowserBridgeActive || playing || audibleMetadata || BrowserAudioOnly;
+        if (wave is not null) wave.Active = BrowserBridgeActive ? browserPlaying : playing || audibleMetadata || BrowserAudioOnly;
         compactTitle.Text = alarmRinging ? "Таймер · нажми, чтобы выключить звук" : musicPriority
             ? BrowserBridgeActive || playing || audibleMetadata || BrowserAudioOnly ? MediaTitle : compactTrack.Length > 0 ? compactTrack : "Музыка"
             : activeBanner.Length > 0 ? activeBanner : settings.Name;
@@ -496,8 +496,10 @@ internal sealed partial class Island : Window
             activityDetail!.Text = timerSet ? "Таймер" : focus.IsRunning ? "Подсчёт активных приложений" : "Активное время";
             activityTime.Text = timerSet ? Format(remaining) : Format(focus.IsRunning ? focus.Elapsed : total);
         }
-        if (mediaPosition is not null) mediaPosition.Text = trackLength > TimeSpan.Zero ? Format(trackPosition) : "—:—";
-        if (mediaLength is not null) mediaLength.Text = trackLength > TimeSpan.Zero ? Format(trackLength) : "—:—";
+        var length = BrowserBridgeActive && browserDuration > TimeSpan.Zero ? browserDuration : trackLength;
+        var position = BrowserBridgeActive && browserDuration > TimeSpan.Zero ? browserPosition : trackPosition;
+        if (mediaPosition is not null) mediaPosition.Text = length > TimeSpan.Zero ? Format(position) : "—:—";
+        if (mediaLength is not null) mediaLength.Text = length > TimeSpan.Zero ? Format(length) : "—:—";
         if (clockLabel is not null) clockLabel.Text = now.ToString("HH:mm");
         if (detailLabel is not null) detailLabel.Text = now.ToString("dddd, d MMMM", CultureInfo.GetCultureInfo("ru-RU"));
         if (timeLabel is not null) timeLabel.Text = alarmRinging && !showStopwatch ? "00:00" :
@@ -512,14 +514,14 @@ internal sealed partial class Island : Window
         if (trackLabel is not null) trackLabel.Text = MediaTitle;
         if (artistLabel is not null) artistLabel.Text = MediaSubtitle;
         if (cover is not null) cover.Source = BrowserBridgeActive ? browserArtwork : BrowserAudioOnly ? null : art;
-        if (playIcon is not null) playIcon.Source = ThemedIcon(playing ? "pause" : "play", onAccent: true);
+        if (playIcon is not null) playIcon.Source = ThemedIcon((BrowserBridgeActive ? browserPlaying : playing) ? "pause" : "play", onAccent: true);
         if (seek is not null)
         {
-            seek.IsEnabled = canSeek && !BrowserAudioOnly;
+            seek.IsEnabled = BrowserControlsAvailable ? length > TimeSpan.Zero : canSeek && !BrowserAudioOnly;
             if (!seek.IsMouseCaptureWithin && !seek.IsKeyboardFocusWithin)
             {
-                seek.Maximum = Math.Max(1, trackLength.TotalSeconds);
-                seek.Value = Math.Clamp(trackPosition.TotalSeconds, 0, seek.Maximum);
+                seek.Maximum = Math.Max(1, length.TotalSeconds);
+                seek.Value = Math.Clamp(position.TotalSeconds, 0, seek.Maximum);
             }
         }
     }

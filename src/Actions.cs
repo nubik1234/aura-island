@@ -561,6 +561,7 @@ internal sealed partial class Island
     private async Task<string> MediaControl(string action, bool liveCheck = false)
     {
         if (verify && !liveCheck) return $"Медиакоманда: {action}";
+        if (QueueBrowserCommand(action)) return "Передаю команду в браузер";
         var current = mediaSession;
         if (action == "pause" && mediaManager is not null)
         {
@@ -598,6 +599,7 @@ internal sealed partial class Island
 
     private async Task Seek(double seconds)
     {
+        if (QueueBrowserCommand("seek", seconds)) return;
         if (!canSeek || mediaSession is null) return;
         musicSeekUntil = DateTimeOffset.Now.AddSeconds(5);
         try
