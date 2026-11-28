@@ -74,6 +74,14 @@ internal sealed partial class Island
         Check(FindAcrossDisks("контрольный договор", false, folder).Single() == testContract &&
             FindAcrossDisks("договор", false, folder).Single() == testContract, "exact and partial file search");
         File.WriteAllText(Path.Combine(folder, "Команды ПК.txt"), "Проверены варианты фраз, каталог Steam и поиск файла.");
+        Check(TryScheduledVoiceReminder("Моисей, напомни про урок каждый день в 10:00", out var daily) &&
+            daily is { Mode: ReminderMode.Daily } && daily.Due.LocalDateTime.Hour == 10, "daily reminder speech");
+        var futureDate = DateTime.Today.AddDays(3).ToString("dd.MM.yyyy");
+        Check(TryScheduledVoiceReminder($"Моисей, напомни про встречу {futureDate} в 16:00", out var dated) &&
+            dated is { Mode: ReminderMode.Once } && dated.Due.LocalDateTime.Hour == 16, "dated reminder speech");
+        using (var sampleTone = new WaveFileReader(BuildReminderTone(new[] { 72, 76, 79 })))
+            Check(sampleTone.Length > 0 && sampleTone.WaveFormat.SampleRate == 22050, "reminder audio format");
+        File.WriteAllText(Path.Combine(folder, "Расписание.txt"), "Проверены ежедневное, разовое напоминания и звук.");
         Check(TryPcUtilityCommand("открой микшер громкости") &&
             TryPcUtilityCommand("покажи диспетчер задач") && !TryPcUtilityCommand("открой игру"),
             "Windows utility commands");

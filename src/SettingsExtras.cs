@@ -1,0 +1,94 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+
+namespace Aura;
+
+internal sealed partial class Island
+{
+    private void ConfigureSettingsExtras(FrameworkElement view)
+    {
+        var hotkey = At<TextBox>(view, "HotkeyCapture");
+        var status = At<TextBlock>(view, "Hotkey");
+        string Describe(uint modifiers, uint key) => string.Concat(
+            (modifiers & 2) != 0 ? "Ctrl + " : "",
+            (modifiers & 1) != 0 ? "Alt + " : "",
+            (modifiers & 4) != 0 ? "Shift + " : "",
+            KeyInterop.KeyFromVirtualKey((int)key).ToString());
+        hotkey.Text = Describe(settings.HotkeyModifiers, settings.HotkeyKey);
+        status.Text = HotkeyRegistered || verify ? "Показать или скрыть островок" : "Текущее сочетание занято.";
+        hotkey.PreviewKeyDown += (_, args) =>
+        {
+            args.Handled = true;
+            var key = args.Key == Key.System ? args.SystemKey : args.Key;
+            var modifiers = Keyboard.Modifiers;
+            if ((modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) == 0 ||
+                (modifiers & ModifierKeys.Windows) != 0 ||
+                !(key is >= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9 or >= Key.F1 and <= Key.F12))
+            {
+                status.Text = "Нажми Ctrl или Alt и букву, цифру или клавишу F1–F12.";
+                return;
+            }
+            var flags = (uint)modifiers;
+            var code = (uint)KeyInterop.VirtualKeyFromKey(key);
+            if (!verify)
+            {
+                var handle = new WindowInteropHelper(this).Handle;
+                var wasRegistered = HotkeyRegistered;
+                if (wasRegistered) Desktop.UnregisterHotKey(handle, 1);
+                HotkeyRegistered = Desktop.RegisterHotKey(handle, 1, 0x4000 | flags, code);
+                if (!HotkeyRegistered)
+                {
+                    if (wasRegistered) HotkeyRegistered = Desktop.RegisterHotKey(handle, 1,
+                        0x4000 | settings.HotkeyModifiers, settings.HotkeyKey);
+                    status.Text = "Это сочетание занято. Попробуй другое.";
+                    return;
+                }
+            }
+            settings.HotkeyModifiers = flags;
+            settings.HotkeyKey = code;
+            hotkey.Text = Describe(flags, code);
+            status.Text = "Сочетание сохранено";
+            Save();
+        };
+
+        var reminders = At<CheckBox>(view, "ReminderNotifications");
+        reminders.IsChecked = settings.ReminderNotifications;
+        reminders.Click += (_, _) => { settings.ReminderNotifications = reminders.IsChecked == true; Save(); };
+        Bind(view, "TestNotification", () =>
+        {
+            if (!settings.ReminderNotifications) { Announce("Включи уведомления Ауры, чтобы проверить их"); return; }
+            if (focus.IsRunning) { Announce("В сеансе фокуса звук и всплывающие уведомления выключены"); return; }
+            Notify("Проверка уведомлений Ауры");
+        });
+        Bind(view, "InstallBrowserExtension", OpenBrowserExtensionInstall);
+    }
+
+    private void OpenBrowserExtensionInstall()
+    {
+        try
+        {
+            var package = Path.Combine(AppContext.BaseDirectory, "Browser", "Aura-Browser.crx");
+            if (!File.Exists(package))
+                package = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Расширение для браузера", "Аура 1.4.crx"));
+            if (!File.Exists(package)) { Announce("Файл расширения не найден"); return; }
+
+            if (BrowserPath(BrowserChoice.Yandex) is { } browser)
+            {
+                var launch = new ProcessStartInfo(browser) { UseShellExecute = false };
+                launch.ArgumentList.Add("browser://tune");
+                Process.Start(launch)?.Dispose();
+            }
+            var explorer = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            explorer.ArgumentList.Add("/select," + package);
+            Process.Start(explorer)?.Dispose();
+            Announce("Перетащи выделенный CRX на страницу расширений и подтверди установку");
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        { Announce("Не удалось открыть файл расширения"); }
+    }
+}

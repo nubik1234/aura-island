@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -148,17 +149,67 @@ internal sealed partial class Island
             e.Handled = true;
         };
 
-        At<ItemsControl>(view, "Reminders").ItemsSource = settings.Reminders.OrderBy(item => item.Due)
-            .Select(item => $"{item.Due.LocalDateTime:g}   {item.Text}").ToArray();
+        ConfigureReminderList(view);
+        ConfigureReminderSounds(view);
         var reminder = At<TextBox>(view, "Reminder");
         var delay = At<TextBox>(view, "Delay");
+        var mode = At<ComboBox>(view, "ReminderMode");
+        mode.ItemsSource = new[] { "Через несколько минут", "Один раз по дате", "Каждый день", "При запуске программы" };
+        var time = At<TextBox>(view, "ReminderTime");
+        var date = At<TextBox>(view, "ReminderDate");
+        var process = At<TextBox>(view, "ReminderProcess");
+        void UpdateFields()
+        {
+            delay.Visibility = mode.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+            time.Visibility = mode.SelectedIndex is 1 or 2 ? Visibility.Visible : Visibility.Collapsed;
+            date.Visibility = mode.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+            process.Visibility = mode.SelectedIndex == 3 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        mode.SelectionChanged += (_, _) => UpdateFields();
+        mode.SelectedIndex = 0;
+        date.Text = DateTime.Today.ToString("dd.MM.yyyy");
         Bind(view, "Add", () =>
         {
-            if (!int.TryParse(delay.Text, out var minutes) || minutes is < 1 or > 1440 ||
-                string.IsNullOrWhiteSpace(reminder.Text))
-            { Announce("Введи текст и от 1 до 1440 минут"); return; }
-            AddReminder(reminder.Text.Trim(), TimeSpan.FromMinutes(minutes));
-            Navigate("Заметки");
+            var title = reminder.Text.Trim();
+            if (title.Length == 0) { Announce("Введи текст напоминания"); return; }
+            var now = DateTimeOffset.Now;
+            Reminder entry;
+            if (mode.SelectedIndex == 3)
+            {
+                var typed = process.Text.Trim();
+                var stem = Path.GetFileNameWithoutExtension(typed);
+                var normalized = Voice.Normalize(stem);
+                var canonical = DesktopAppAlias(normalized);
+                var name = canonical == normalized ? stem : canonical;
+                if (name.Length == 0) { Announce("Укажи имя процесса, например steam"); return; }
+                entry = new Reminder(title, now, ReminderMode.Application, name);
+            }
+            else if (mode.SelectedIndex is 1 or 2)
+            {
+                var culture = System.Globalization.CultureInfo.InvariantCulture;
+                var day = DateTime.Today;
+                if (!TimeSpan.TryParseExact(time.Text.Trim(), new[] { @"h\:mm", @"hh\:mm" }, culture, out var hour))
+                { Announce("Укажи время в формате 10:00"); return; }
+                if (mode.SelectedIndex == 1 && !DateTime.TryParseExact(date.Text.Trim(), "d.M.yyyy", culture,
+                    System.Globalization.DateTimeStyles.None, out day))
+                { Announce("Укажи дату в формате ДД.ММ.ГГГГ"); return; }
+                var due = ReminderTime(day, hour);
+                if (mode.SelectedIndex == 2 && due <= now) due = ReminderTime(day.AddDays(1), hour);
+                if (due <= now) { Announce("Выбери дату и время в будущем"); return; }
+                entry = new Reminder(title, due, mode.SelectedIndex == 2 ? ReminderMode.Daily : ReminderMode.Once,
+                    DailyMinute: mode.SelectedIndex == 2 ? (int)hour.TotalMinutes : null);
+            }
+            else
+            {
+                if (!int.TryParse(delay.Text, out var minutes) || minutes is < 1 or > 1440)
+                { Announce("Введи от 1 до 1440 минут"); return; }
+                entry = new Reminder(title, now.AddMinutes(minutes));
+            }
+            settings.Reminders.Add(entry);
+            Save();
+            reminder.Clear();
+            ConfigureReminderList(view);
+            Announce("Напоминание добавлено");
         });
     }
 

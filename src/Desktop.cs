@@ -29,7 +29,9 @@ internal sealed class Todo
     public bool Done { get; set; }
 }
 internal sealed record FavoriteTrack(string Key, string Title, string Artist);
-internal sealed record Reminder(string Text, DateTimeOffset Due);
+internal enum ReminderMode { Once, Daily, Application }
+internal sealed record Reminder(string Text, DateTimeOffset Due, ReminderMode Mode = ReminderMode.Once,
+    string Process = "", DateOnly? LastDay = null, int? DailyMinute = null);
 internal sealed class Day
 {
     public Dictionary<string, int> Apps { get; set; } = new();
@@ -59,6 +61,12 @@ internal sealed class Preferences
     public List<StartupRule> StartupRules { get; set; } = new();
     public bool Listen { get; set; }
     public bool HideFullscreen { get; set; } = true;
+    public uint HotkeyModifiers { get; set; } = 3;
+    public uint HotkeyKey { get; set; } = 0x48;
+    public bool ReminderNotifications { get; set; } = true;
+    public int ReminderVolume { get; set; } = 70;
+    public int ReminderTone { get; set; }
+    public string ReminderSoundPath { get; set; } = "";
     public bool ReadNotifications { get; set; }
     public int Theme { get; set; }
     public double Transparency { get; set; } = 1;

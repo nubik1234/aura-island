@@ -36,14 +36,17 @@ internal sealed partial class Island
     private UserNotificationListener? listener;
     private DateTimeOffset notificationStart;
     private bool checkingNotifications;
-    private static string ModelDirectory
+    internal static string ModelDirectory
     {
         get
         {
-            string ModelPath(string parent) => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-                parent, "Голос", "vosk-model-small-ru-0.22"));
-            var installed = ModelPath("..");
-            return Directory.Exists(installed) ? installed : ModelPath(Path.Combine("..", ".."));
+            DirectoryInfo? folder = new DirectoryInfo(AppContext.BaseDirectory);
+            for (var level = 0; folder is not null && level < 5; level++, folder = folder.Parent)
+            {
+                var model = Path.Combine(folder.FullName, "Голос", "vosk-model-small-ru-0.22");
+                if (File.Exists(Path.Combine(model, "am", "final.mdl"))) return model;
+            }
+            return Path.Combine(AppContext.BaseDirectory, "Голос", "vosk-model-small-ru-0.22");
         }
     }
 
@@ -110,16 +113,7 @@ internal sealed partial class Island
                 pomodoro = false;
             }
         }
-        var due = settings.Reminders.Where(item => item.Due <= now).ToArray();
-        if (due.Length > 0)
-        {
-            foreach (var item in due) settings.Reminders.Remove(item);
-            Save();
-            var message = string.Join(Environment.NewLine, due.Select(item => item.Text));
-            Notify(message);
-            SetAssistantStage(AssistantStage.Done, "Напоминание: " + message);
-            if (screen == "Заметки" && journalTab == 2) Navigate("Заметки");
-        }
+        CheckReminders(now);
         if (wakePending && now > wakeUntil) wakePending = false;
         Refresh();
     }
@@ -127,8 +121,8 @@ internal sealed partial class Island
     private void Notify(string message)
     {
         Announce(message);
-        if (focus.IsRunning || verify) return;
-        if (!alarmRinging) SystemSounds.Asterisk.Play();
+        if (focus.IsRunning || verify || !settings.ReminderNotifications) return;
+        if (!alarmRinging) PlayReminderSound();
         tray?.ShowBalloonTip(5500, settings.Name, message, System.Windows.Forms.ToolTipIcon.Info);
     }
 
@@ -244,7 +238,7 @@ internal sealed partial class Island
         if (string.IsNullOrWhiteSpace(settings.Name) && !AskAssistantName()) return;
         if (!Directory.Exists(ModelDirectory))
         {
-            Announce("Не найдена русская модель голоса");
+            Announce("Не найдена русская модель голоса. Переустанови Ауру последним установщиком.");
             return;
         }
         voiceStarting = true;
@@ -387,7 +381,15 @@ internal sealed partial class Island
         }
         if (command.StartsWith("напомни ", StringComparison.Ordinal))
         {
-            if (TryVoiceReminder(command, out var reminder, out var delay))
+            if (TryScheduledVoiceReminder(spoken, out var scheduled) && scheduled is not null)
+            {
+                settings.Reminders.Add(scheduled);
+                Save();
+                journalTab = 2;
+                if (screen == "Заметки") Navigate("Заметки");
+                Announce("Напоминание добавлено");
+            }
+            else if (TryVoiceReminder(command, out var reminder, out var delay))
             {
                 AddReminder(reminder, delay);
                 journalTab = 2;

@@ -138,7 +138,7 @@ internal sealed partial class Island : Window
             var source = (HwndSource)PresentationSource.FromVisual(this);
             source.AddHook(WindowMessage);
             if (!verify)
-                HotkeyRegistered = Desktop.RegisterHotKey(source.Handle, 1, 0x4003, 0x48);
+                HotkeyRegistered = Desktop.RegisterHotKey(source.Handle, 1, 0x4000 | settings.HotkeyModifiers, settings.HotkeyKey);
             Position();
         };
         Loaded += (_, _) =>
@@ -177,6 +177,7 @@ internal sealed partial class Island : Window
             mediaTicker.Stop();
             voice?.Dispose();
             StopNotifications();
+            StopReminderSound();
             if (tray is not null)
             {
                 tray.Visible = false;
@@ -376,7 +377,11 @@ internal sealed partial class Island : Window
             highlight.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
             drawing.Children.Add(new GeometryDrawing(highlight, null, bounds));
         }
-        shell.Background = new DrawingBrush(drawing);
+        shell.Background = new DrawingBrush(drawing)
+        {
+            ViewportUnits = File.Exists(settings.Wallpaper) ? BrushMappingMode.Absolute : BrushMappingMode.RelativeToBoundingBox,
+            Viewport = File.Exists(settings.Wallpaper) ? new Rect(0, 0, Wide, Tall) : new Rect(0, 0, 1, 1)
+        };
         ApplyGlassOpacity();
     }
 

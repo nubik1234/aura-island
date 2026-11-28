@@ -15,6 +15,16 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--verify-voice-install")
+        {
+            try
+            {
+                using var russian = new Vosk.Model(Island.ModelDirectory);
+                using var bilingual = Whisper.net.WhisperFactory.FromPath(MultilingualSpeech.ModelPath);
+                return 0;
+            }
+            catch (Exception) { return 1; }
+        }
         bool nativeMusicCheck = args.Length is 2 or 3 && args[0] == "--verify-native-music";
         bool verify = nativeMusicCheck || args.Length == 2 && args[0] == "--verify";
         using var instance = new Mutex(true, "AuraIsland-Desktop", out var first);

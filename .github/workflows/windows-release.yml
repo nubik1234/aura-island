@@ -54,6 +54,9 @@ jobs:
           Install
           $app = Join-Path $installation 'Aura.exe'
           if (!(Test-Path $app) -or !(Test-Path (Join-Path $installation 'install.ini'))) { throw 'Installation is incomplete.' }
+          $voiceProbe = Start-Process $app -ArgumentList '--verify-voice-install' -Wait -PassThru
+          if ($voiceProbe.ExitCode -ne 0) { throw 'Installed speech models did not load.' }
+          if (!(Test-Path (Join-Path $installation 'Browser/Aura-Browser.crx'))) { throw 'Browser extension is missing.' }
           $art = Join-Path $installation 'Artwork/aura-desktop.png'
           $expected = (Get-FileHash $art).Hash
           Set-Content -LiteralPath $art 'before-update'
@@ -75,5 +78,6 @@ jobs:
           Установленные версии получают уведомление об обновлении. Пользовательские настройки хранятся отдельно.
           Модели распознавания речи включены. Локальные модели ответов и анализа экрана устанавливаются отдельно.
           "@
-          gh release create $env:GITHUB_REF_NAME $setup --verify-tag --title "Аура $version" --notes $notes --latest
+          if ($version -eq "1.1.0") { $notes += "`n`nИсправлено нахождение голосовых моделей. Добавлены настраиваемый хоткей, ежедневные напоминания и напоминания по запуску приложений." }
+          gh release create $env:GITHUB_REF_NAME $setup "src/Browser/Aura-Browser.crx" --verify-tag --title "Аура $version" --notes $notes --latest
           if ($LASTEXITCODE) { throw 'GitHub release publication failed.' }

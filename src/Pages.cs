@@ -285,8 +285,7 @@ internal sealed partial class Island
         var city = At<TextBox>(view, "City");
         city.Text = settings.City;
         Bind(view, "WeatherCity", () => { settings.City = city.Text.Trim(); RememberWeatherCity(settings.City); Save(); _ = RefreshWeather(settings.City); });
-        At<TextBlock>(view, "Hotkey").Text = HotkeyRegistered || verify ? "Ctrl + Alt + H — показать или скрыть" :
-            "Ctrl + Alt + H уже занят. Используй значок рядом с часами Windows.";
+        ConfigureSettingsExtras(view);
     }
 
     private void ApplyName(string input)
