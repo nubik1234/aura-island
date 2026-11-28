@@ -35,12 +35,12 @@ internal sealed partial class Island
     private bool BrowserBridgeActive => DateTimeOffset.UtcNow < browserTrackExpires && browserTrack.Length > 0 &&
         (!playing || mediaSourceLabel.Length != 0);
 
-    private void StartBrowserBridge()
+    private void StartBrowserBridge(int port = 43187)
     {
         var listener = new HttpListener();
         try
         {
-            listener.Prefixes.Add("http://127.0.0.1:43187/aura/");
+            listener.Prefixes.Add($"http://127.0.0.1:{port}/aura/");
             listener.Start();
             browserBridge = listener;
             _ = ReadBrowserUpdates(listener);

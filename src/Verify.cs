@@ -113,11 +113,11 @@ internal sealed partial class Island
             group.Entries.Length > 0 && group.Entries[0].Edit.CanExecute(null) && group.Entries[0].Remove.CanExecute(null),
             "launcher offers shortcut edit and remove");
         Navigate("Обзор");
-        StartBrowserBridge();
+        StartBrowserBridge(43189);
         Check(browserBridge is not null, "browser bridge starts without administrator privileges");
         using (var client = new System.Net.Http.HttpClient())
         {
-            const string address = "http://127.0.0.1:43187/aura/";
+            const string address = "http://127.0.0.1:43189/aura/";
             using var disallowed = await client.PostAsync(address, new System.Net.Http.StringContent("{}"));
             Check((int)disallowed.StatusCode == 403, "browser bridge rejects ordinary websites");
             using var request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, address);
