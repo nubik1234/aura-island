@@ -160,6 +160,11 @@ internal sealed partial class Island
 
     private static bool TryRecognizeSite(string original, string normalized, out string url)
     {
+        if (normalized is "подписки" or "подпитски")
+        {
+            url = "https://www.youtube.com/feed/subscriptions";
+            return true;
+        }
         if (Regex.IsMatch(normalized, @"\b(?:ютуб\p{L}*|ютюб\p{L}*|youtube)\b"))
         {
             if (Regex.IsMatch(normalized, @"понравивш|лайк|избранн"))

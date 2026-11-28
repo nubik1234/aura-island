@@ -122,6 +122,12 @@ internal sealed partial class Island
                 DisplayAssistant(AssistantStage.Thinking, "Распознаю запрос…");
 
             var fallbackCommand = addressed ?? (allowedFollowup ? Voice.Normalize(fallback) : "");
+            if (IsFastSpeechCommand(fallbackCommand))
+            {
+                Hear(fallback, "ru", allowedFollowup);
+                return;
+            }
+
             var vocabulary = WindowSpeechVerb(fallbackCommand) is null ? null :
                 $"{settings.Name}, Discord, Дискорд, Telegram, Steam, Chrome.";
             MultilingualSpeech.Result? recognized = null;
@@ -148,6 +154,23 @@ internal sealed partial class Island
             queuedSpeech--;
             speechQueue.Release();
         }
+    }
+
+    private bool IsFastSpeechCommand(string transcript)
+    {
+        var command = NormalizeActionPhrase(TranslateEnglishCommand(transcript));
+        if (command is "пауза" or "останови музыку" or "поставь музыку на паузу" or "поставь видео на паузу"
+            or "продолжи музыку" or "продолжи видео" or "следующий трек" or "включи следующий трек"
+            or "предыдущий трек" or "включи предыдущий трек" or "сделай скриншот" or "сделай скрин"
+            or "который час" or "сколько времени" or "сбрось таймер")
+            return true;
+
+        var launch = Regex.Match(command, @"^(?:открой|запусти|перейди на)\s+(.+)$");
+        if (!launch.Success) return false;
+        var target = launch.Groups[1].Value;
+        return target is "подписки" or "подпитски" or "подписки на ютубе" or "вкладку подписки" ||
+            SpokenSites.Any(site => site.Name == target) ||
+            settings.Shortcuts.Any(shortcut => Voice.Normalize(shortcut.Name) == target);
     }
 
     private MultilingualSpeech.Result? SelectSpeechTranscript(string fallback, MultilingualSpeech.Result? recognized,

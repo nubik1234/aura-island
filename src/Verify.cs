@@ -220,6 +220,17 @@ internal sealed partial class Island
         File.WriteAllText(Path.Combine(folder, "Команда после имени.txt"),
             "Проверены отдельное обращение, сохранение команды и завершение после окончания окна ожидания.");
 
+        Check(IsFastSpeechCommand("выполни программу подпитски") &&
+            IsFastSpeechCommand("поставь видео на паузу") &&
+            !IsFastSpeechCommand("объясни почему не открываются подписки"),
+            "fast commands bypass the second recognizer without intercepting questions");
+        Check(TryRecognizeSite("подписки", "подписки", out var subscriptionUrl) &&
+            subscriptionUrl.EndsWith("/feed/subscriptions", StringComparison.Ordinal),
+            "subscription route points to the YouTube feed");
+        await CheckSpokenReply("Аура, выполни программу подпитски", "Открываю www.youtube.com");
+        File.WriteAllText(Path.Combine(folder, "Быстрые команды.txt"),
+            "Подписки YouTube и пауза проходят быстрым путём. Свободный вопрос остаётся вопросом.");
+
         await CheckSpokenReply("Аура, можешь сделать скрин?", "Команда скриншота распознана");
         await CheckSpokenReply("Аура, поставь видео на паузу", "Медиакоманда: pause");
         await CheckSpokenReply("Аура, включи следующий трек", "Медиакоманда: next");

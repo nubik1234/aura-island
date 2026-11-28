@@ -15,7 +15,15 @@ internal sealed partial class LocalAnswers : IDisposable
     private const string Model = "qwen2.5-1.5b-instruct-q4_k_m.gguf";
     internal string? ActiveModel { get; private set; }
     private readonly SemaphoreSlim gate = new(1);
+    private const int ModelIdleMilliseconds = 45000;
+    private readonly bool keepWeights = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >= 6L * 1024 * 1024 * 1024;
+    private readonly Timer idleTimer;
+    private LLamaWeights? cachedWeights;
+    private string? cachedPath;
+    private long expiresAt;
     private volatile bool disposed;
+
+    public LocalAnswers() => idleTimer = new Timer(_ => ReleaseIdleWeights());
 
     static LocalAnswers()
     {
@@ -31,13 +39,15 @@ internal sealed partial class LocalAnswers : IDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
             return await Task.Run(async () =>
             {
-                var parameters = new ModelParams(FindModel(modelFolder))
+                var path = FindModel(modelFolder);
+                var parameters = new ModelParams(path)
                 {
                     ContextSize = 2048,
                     GpuLayerCount = 0,
                     Threads = Math.Clamp(Environment.ProcessorCount / 3, 1, 4)
                 };
-                using var weights = LLamaWeights.LoadFromFile(parameters);
+                using var temporaryWeights = keepWeights ? null : LLamaWeights.LoadFromFile(parameters);
+                var weights = temporaryWeights ?? GetCachedWeights(path, parameters);
                 token.ThrowIfCancellationRequested();
                 var executor = new StatelessExecutor(weights, parameters);
                 var response = new StringBuilder();
@@ -62,7 +72,43 @@ internal sealed partial class LocalAnswers : IDisposable
                 return result.Length == 0 ? "Модель вернула пустой ответ." : result;
             }, token).ConfigureAwait(false);
         }
+        finally
+        {
+            if (disposed) ReleaseWeights();
+            else if (cachedWeights is not null)
+            {
+                expiresAt = Environment.TickCount64 + ModelIdleMilliseconds;
+                idleTimer.Change(ModelIdleMilliseconds, Timeout.Infinite);
+            }
+            gate.Release();
+        }
+    }
+
+    private LLamaWeights GetCachedWeights(string path, ModelParams parameters)
+    {
+        if (cachedWeights is not null && string.Equals(path, cachedPath, StringComparison.OrdinalIgnoreCase))
+            return cachedWeights;
+        ReleaseWeights();
+        cachedWeights = LLamaWeights.LoadFromFile(parameters);
+        cachedPath = path;
+        return cachedWeights;
+    }
+
+    private void ReleaseIdleWeights()
+    {
+        if (!gate.Wait(0)) return;
+        try
+        {
+            if (disposed || Environment.TickCount64 >= expiresAt) ReleaseWeights();
+        }
         finally { gate.Release(); }
+    }
+
+    private void ReleaseWeights()
+    {
+        cachedWeights?.Dispose();
+        cachedWeights = null;
+        cachedPath = null;
     }
 
     private string FindModel(string? modelFolder)
@@ -101,5 +147,20 @@ internal sealed partial class LocalAnswers : IDisposable
         return length > 0 && length < output.Capacity ? output.ToString() : path;
     }
 
-    public void Dispose() => disposed = true;
+    public void Dispose()
+    {
+        disposed = true;
+        _ = DisposeWhenIdle();
+    }
+
+    private async Task DisposeWhenIdle()
+    {
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            idleTimer.Dispose();
+            ReleaseWeights();
+        }
+        finally { gate.Release(); }
+    }
 }

@@ -205,10 +205,21 @@ internal sealed partial class Island
             if (!closing && current == interaction)
                 SetAssistantStage(AssistantStage.Error, "Для свободных вопросов установи модель ответов в разделе «Параметры». Команды для компьютера и списки дел доступны сразу.");
         }
-        catch (Exception)
+        catch (Exception error)
         {
             if (!closing && current == interaction)
-                SetAssistantStage(AssistantStage.Error, "Не удалось получить ответ от локальной модели.");
+            {
+                var reason = error.GetBaseException();
+                var message = reason switch
+                {
+                    UnauthorizedAccessException => "Нет доступа к файлу модели. Выбери другую папку в параметрах.",
+                    DllNotFoundException or BadImageFormatException or EntryPointNotFoundException =>
+                        "Не загрузился компонент локальной модели. Проверь установку Ауры.",
+                    OutOfMemoryException => "Недостаточно свободной памяти для локальной модели.",
+                    _ => $"Не удалось запустить локальную модель. Код ошибки: {reason.GetType().Name}."
+                };
+                SetAssistantStage(AssistantStage.Error, message);
+            }
         }
         finally
         {

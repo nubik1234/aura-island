@@ -15,6 +15,9 @@ internal sealed partial class Island
         command = Regex.Replace(command, @"^(?:закрыть|закроем|закроешь|закроют|закроет)\s+", "закрой ");
         command = Regex.Replace(command, @"^(?:запустить|запустим|запустишь)\s+", "запусти ");
         command = Regex.Replace(command, @"^(?:открою|откроем|откроет|открыть)\s+", "открой ");
+        if (command is "выполни программу подписки" or "покажи подписки" or "подписки на ютубе" or "подписки" or "выполни программу подпитски")
+            return "открой подписки";
+        command = Regex.Replace(command, @"^выполни\s+(?=программу\s+)", "запусти ");
         return Regex.Replace(command, @"^(?:включил|включила|включит|включить|включу)\s+", "включи ");
     }
 
