@@ -81,7 +81,24 @@ internal sealed partial class Island
             dated is { Mode: ReminderMode.Once } && dated.Due.LocalDateTime.Hour == 16, "dated reminder speech");
         using (var sampleTone = new WaveFileReader(BuildReminderTone(new[] { 72, 76, 79 })))
             Check(sampleTone.Length > 0 && sampleTone.WaveFormat.SampleRate == 22050, "reminder audio format");
-        File.WriteAllText(Path.Combine(folder, "Расписание.txt"), "Проверены ежедневное, разовое напоминания и звук.");
+        Check(TryScheduledVoiceReminder("Моисей, напомни пройти дейлик когда открою стим", out var appReminder) &&
+            appReminder is { Mode: ReminderMode.Application, Process: "steam" }, "application reminder speech");
+        var reminderTime = DateTimeOffset.Now;
+        using (var ownReminderProcess = System.Diagnostics.Process.GetCurrentProcess())
+        {
+            settings.Reminders.Add(new Reminder("Проверка запуска", reminderTime, ReminderMode.Application,
+                ownReminderProcess.ProcessName));
+            CheckReminders(reminderTime);
+            Check(settings.Reminders.Last().LastDay == DateOnly.FromDateTime(reminderTime.LocalDateTime),
+                "application reminder records the day");
+            observedReminderApps.Clear();
+            nextReminderProcessCheck = DateTimeOffset.MinValue;
+            banner = "Контроль повторного запуска";
+            CheckReminders(reminderTime.AddSeconds(3));
+            Check(banner == "Контроль повторного запуска", "application reminder never repeats the same day");
+            settings.Reminders.RemoveAt(settings.Reminders.Count - 1);
+        }
+        File.WriteAllText(Path.Combine(folder, "Расписание.txt"), "Проверены ежедневное, разовое напоминания, запуск программы раз в день и звук.");
         Check(TryPcUtilityCommand("открой микшер громкости") &&
             TryPcUtilityCommand("покажи диспетчер задач") && !TryPcUtilityCommand("открой игру"),
             "Windows utility commands");
