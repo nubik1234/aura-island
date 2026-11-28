@@ -68,13 +68,37 @@ internal sealed partial class Island
             Notify("Проверка звука напоминаний");
         });
         var modelButton = At<Button>(view, "DownloadAnswerModel");
+        var folderLabel = At<TextBlock>(view, "AnswerModelFolder");
+        var chooseFolder = At<Button>(view, "ChooseAnswerFolder");
+        var resetFolder = At<Button>(view, "ResetAnswerFolder");
+        string CurrentFolder() => string.IsNullOrWhiteSpace(settings.AnswerModelFolder)
+            ? LocalAnswers.DefaultAnswerModelFolder : settings.AnswerModelFolder;
         void RefreshModelButton()
         {
-            modelButton.IsEnabled = !downloadingAnswerModel && !LocalAnswers.HasTextModel;
-            modelButton.Content = LocalAnswers.HasTextModel ? "Модель ответов установлена" :
+            folderLabel.Text = CurrentFolder();
+            chooseFolder.IsEnabled = !downloadingAnswerModel;
+            resetFolder.IsEnabled = !downloadingAnswerModel && !string.IsNullOrWhiteSpace(settings.AnswerModelFolder);
+            var installed = LocalAnswers.HasTextModel(settings.AnswerModelFolder);
+            modelButton.IsEnabled = !downloadingAnswerModel && !installed;
+            modelButton.Content = installed ? "Модель ответов установлена" :
                 downloadingAnswerModel ? "Модель скачивается…" : "Скачать модель ответов · 1,12 ГБ";
         }
         RefreshModelButton();
+        chooseFolder.Click += (_, _) =>
+        {
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Папка для модели ответов" };
+            if (Directory.Exists(CurrentFolder())) dialog.InitialDirectory = CurrentFolder();
+            if (dialog.ShowDialog(this) != true) return;
+            settings.AnswerModelFolder = dialog.FolderName;
+            Save();
+            RefreshModelButton();
+        };
+        resetFolder.Click += (_, _) =>
+        {
+            settings.AnswerModelFolder = "";
+            Save();
+            RefreshModelButton();
+        };
         modelButton.Click += async (_, _) =>
         {
             if (downloadingAnswerModel) return;
@@ -82,13 +106,21 @@ internal sealed partial class Island
             RefreshModelButton();
             try
             {
-                await LocalAnswers.DownloadTextModel(speechLifetime.Token);
+                await LocalAnswers.DownloadTextModel(settings.AnswerModelFolder, speechLifetime.Token);
                 if (!closing) Announce("Модель ответов установлена");
             }
             catch (Exception error) when (error is IOException or System.Net.Http.HttpRequestException or
                 UnauthorizedAccessException or OperationCanceledException)
             {
-                if (!closing) Announce("Не удалось скачать модель. Проверь интернет и свободное место на диске.");
+                if (!closing) Announce(error switch
+                {
+                    UnauthorizedAccessException => "Нет доступа к папке. Выбери другую папку для модели.",
+                    System.Net.Http.HttpRequestException http when http.StatusCode is { } code =>
+                        $"Сервер модели вернул ошибку {(int)code}.",
+                    System.Net.Http.HttpRequestException => "Нет связи с сервером модели Hugging Face.",
+                    OperationCanceledException => "Истекло время загрузки модели.",
+                    _ => $"Не удалось сохранить модель. {error.Message}"
+                });
             }
             finally
             {

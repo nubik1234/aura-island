@@ -32,11 +32,12 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "{#SourceFolder}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#VoiceFolder}\ggml-base.bin"; DestDir: "{app}\Голос"; Flags: ignoreversion
-Source: "{#VoiceFolder}\vosk-model-small-ru-0.22\*"; DestDir: "{app}\Голос\vosk-model-small-ru-0.22"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#VoiceFolder}\ggml-base.bin"; DestDir: "{code:VoiceDirectory}"; Flags: ignoreversion
+Source: "{#VoiceFolder}\vosk-model-small-ru-0.22\*"; DestDir: "{code:VoiceDirectory}\vosk-model-small-ru-0.22"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [INI]
 Filename: "{app}\install.ini"; Section: "Aura"; Key: "Installed"; String: "1"; Flags: uninsdeletesection
+
 
 [Icons]
 Name: "{userprograms}\Aura"; Filename: "{app}\Aura.exe"; WorkingDir: "{app}"
@@ -52,9 +53,41 @@ begin
 end;
 
 var
+  VoicePage: TInputDirWizardPage;
   AuraProgress: TSetupForm;
   AuraBar: TNewProgressBar;
   AuraPercent: TNewStaticText;
+
+function VoiceDirectory(Param: String): String;
+begin
+  Result := VoicePage.Values[0];
+  if Result = '' then Result := AddBackslash(WizardDirValue) + 'Голос';
+end;
+
+procedure InitializeWizard;
+begin
+  VoicePage := CreateInputDirPage(wpSelectDir, 'Модели распознавания речи',
+    'Выберите папку для голосовых моделей',
+    'По умолчанию модели устанавливаются в подпапку «Голос» рядом с Аурой.',
+    False, '');
+  VoicePage.Add('Папка голосовых моделей:');
+  VoicePage.Values[0] := ExpandConstant('{param:VOICEDIR|}');
+  if VoicePage.Values[0] = '' then VoicePage.Values[0] := GetPreviousData('VoiceDirectory', '');
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = VoicePage.ID) and (VoicePage.Values[0] = '') then
+    VoicePage.Values[0] := AddBackslash(WizardDirValue) + 'Голос';
+end;
+
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  if CompareText(VoiceDirectory(''), AddBackslash(WizardDirValue) + 'Голос') = 0 then
+    SetPreviousData(PreviousDataKey, 'VoiceDirectory', '')
+  else
+    SetPreviousData(PreviousDataKey, 'VoiceDirectory', VoiceDirectory(''));
+end;
 
 procedure ShowAuraProgress;
 var
@@ -95,7 +128,15 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var VoicePath: TArrayOfString;
 begin
+  if CurStep = ssPostInstall then
+  begin
+    SetArrayLength(VoicePath, 1);
+    VoicePath[0] := VoiceDirectory('');
+    if not SaveStringsToUTF8File(ExpandConstant('{app}\voice-folder.txt'), VoicePath, False) then
+      RaiseException('Не удалось сохранить путь к голосовым моделям.');
+  end;
   if not RestartAfterUpdate then exit;
   if CurStep = ssInstall then ShowAuraProgress;
   if (CurStep = ssPostInstall) and Assigned(AuraProgress) then AuraProgress.Hide;

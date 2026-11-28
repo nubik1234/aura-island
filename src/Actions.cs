@@ -36,10 +36,25 @@ internal sealed partial class Island
     private UserNotificationListener? listener;
     private DateTimeOffset notificationStart;
     private bool checkingNotifications;
+    internal static string? InstalledVoiceDirectory
+    {
+        get
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "voice-folder.txt");
+            try { return File.Exists(path) ? File.ReadAllText(path).Trim() : null; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        }
+    }
+
     internal static string ModelDirectory
     {
         get
         {
+            if (InstalledVoiceDirectory is { Length: > 0 } installed)
+            {
+                var selected = Path.Combine(installed, "vosk-model-small-ru-0.22");
+                if (File.Exists(Path.Combine(selected, "am", "final.mdl"))) return selected;
+            }
             DirectoryInfo? folder = new DirectoryInfo(AppContext.BaseDirectory);
             for (var level = 0; folder is not null && level < 5; level++, folder = folder.Parent)
             {

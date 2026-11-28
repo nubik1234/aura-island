@@ -47,8 +47,10 @@ jobs:
           $data = New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'AuraIsland')
           $sentinel = Join-Path $data.FullName 'upgrade-test.txt'
           Set-Content -LiteralPath $sentinel 'settings-preserved'
-          function Install {
-            $result = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="{0}"' -f $installation)) -Wait -PassThru
+          function Install([string]$voiceFolder) {
+            $arguments = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="{0}"' -f $installation))
+            if ($voiceFolder) { $arguments += ('/VOICEDIR="{0}"' -f $voiceFolder) }
+            $result = Start-Process $setup -ArgumentList $arguments -Wait -PassThru
             if($result.ExitCode -ne 0){ throw "Installer exit code: $($result.ExitCode)" }
           }
           Install
@@ -63,6 +65,22 @@ jobs:
           Install
           if ((Get-FileHash $art).Hash -ne $expected -or (Get-Content -LiteralPath $sentinel) -ne 'settings-preserved') {
             throw 'Replacement did not preserve user data.'
+          }
+          if ($version -eq "1.2.3") {
+            $config = Join-Path $installation 'voice-folder.txt'
+            if ((Get-Content -LiteralPath $config -Raw).Trim() -ne (Join-Path $installation 'Голос')) {
+              throw 'Default voice directory is outside the installation.'
+            }
+            $customVoice = Join-Path $env:RUNNER_TEMP 'Модели речи Aura'
+            Install $customVoice
+            if ((Get-Content -LiteralPath $config -Raw).Trim() -ne $customVoice -or
+                !(Test-Path (Join-Path $customVoice 'ggml-base.bin'))) { throw 'Custom voice directory was not installed.' }
+            Install
+            if ((Get-Content -LiteralPath $config -Raw).Trim() -ne $customVoice) {
+              throw 'An update did not retain the selected voice directory.'
+            }
+            $voiceProbe = Start-Process $app -ArgumentList '--verify-voice-install' -Wait -PassThru
+            if ($voiceProbe.ExitCode -ne 0) { throw 'Models in the custom voice directory did not load.' }
           }
       - name: Publish GitHub release
         shell: pwsh
@@ -82,5 +100,6 @@ jobs:
           if ($version -eq "1.1.1") { $notes += "`n`nТаймер и напоминания больше не открывают всплывающие окна Windows. В параметрах появилась инструкция по установке расширения браузера." }
           if ($version -eq "1.2.0") { $notes += " Кнопка обновления теперь на главной. Добавлены окно прогресса и прямой канал для Яндекс Музыки и YouTube. Для канала установите Aura-Browser.crx версии 1.5." }
           if ($version -eq "1.2.1") { $notes += " Для браузерной Яндекс Музыки добавлены обложки, переключение треков, пауза и перемотка. Установите Aura-Browser.crx версии 1.6." }
+          if ($version -eq "1.2.3") { $notes += " Установщик позволяет выбрать папку моделей распознавания речи. Папка для модели ответов настраивается в Ауре. Загрузка модели ответов требует места для одного файла." }
           gh release create $env:GITHUB_REF_NAME $setup "src/Browser/Aura-Browser.crx" --verify-tag --title "Аура $version" --notes $notes --latest
           if ($LASTEXITCODE) { throw 'GitHub release publication failed.' }

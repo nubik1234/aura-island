@@ -192,7 +192,7 @@ internal sealed partial class Island
         voiceBusy = true;
         try
         {
-            var answer = await localAnswers.Ask(question, settings.Name, request.Token, language);
+            var answer = await localAnswers.Ask(question, settings.Name, request.Token, language, settings.AnswerModelFolder);
             if (!closing && current == interaction) SetAssistantStage(AssistantStage.Done, answer);
         }
         catch (OperationCanceledException)

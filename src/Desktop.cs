@@ -44,6 +44,7 @@ internal sealed class Day
 
 internal sealed class Preferences
 {
+    public string AnswerModelFolder { get; set; } = "";
     public string Name { get; set; } = "";
     public string Note { get; set; } = "";
     public List<JournalNote> Notes { get; set; } = new();

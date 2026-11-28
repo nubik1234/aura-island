@@ -54,6 +54,11 @@ internal sealed class MultilingualSpeech : IDisposable
 
     private static string LocateModel()
     {
+        if (Island.InstalledVoiceDirectory is { Length: > 0 } installed)
+        {
+            var selected = Path.Combine(installed, "ggml-base.bin");
+            if (File.Exists(selected)) return selected;
+        }
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         for (var level = 0; folder is not null && level < 4; level++, folder = folder.Parent)
         {

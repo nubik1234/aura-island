@@ -23,7 +23,7 @@ internal sealed partial class LocalAnswers : IDisposable
             .WithCuda(false).WithVulkan(false);
     }
 
-    public async Task<string> Ask(string question, string assistant, CancellationToken token, string language = "ru")
+    public async Task<string> Ask(string question, string assistant, CancellationToken token, string language = "ru", string? modelFolder = null)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -31,7 +31,7 @@ internal sealed partial class LocalAnswers : IDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
             return await Task.Run(async () =>
             {
-                var parameters = new ModelParams(FindModel())
+                var parameters = new ModelParams(FindModel(modelFolder))
                 {
                     ContextSize = 2048,
                     GpuLayerCount = 0,
@@ -65,22 +65,27 @@ internal sealed partial class LocalAnswers : IDisposable
         finally { gate.Release(); }
     }
 
-    private string FindModel()
+    private string FindModel(string? modelFolder)
     {
-        var path = LocateModel(Model) ?? throw new FileNotFoundException("Локальная модель отсутствует");
+        var path = LocateModel(Model, modelFolder) ?? throw new FileNotFoundException("Локальная модель отсутствует");
         ActiveModel = Model;
         return NativeModelPath(path);
     }
 
-    private static string? LocateModel(string name)
+    private static string? LocateModel(string name, string? folderOverride = null)
     {
+        if (!string.IsNullOrWhiteSpace(folderOverride))
+        {
+            var selected = Path.Combine(folderOverride, name);
+            return File.Exists(selected) ? selected : null;
+        }
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         for (var level = 0; folder is not null && level < 4; level++, folder = folder.Parent)
         {
             var path = Path.Combine(folder.FullName, "Локальный ИИ", name);
             if (File.Exists(path)) return path;
         }
-        var downloaded = Path.Combine(ModelDirectory, name);
+        var downloaded = Path.Combine(LegacyModelDirectory, name);
         return File.Exists(downloaded) ? downloaded : null;
     }
 
