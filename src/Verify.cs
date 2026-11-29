@@ -231,6 +231,19 @@ internal sealed partial class Island
         File.WriteAllText(Path.Combine(folder, "Быстрые команды.txt"),
             "Подписки YouTube и пауза проходят быстрым путём. Свободный вопрос остаётся вопросом.");
 
+        await CheckSpokenReply("Аура, понял", "Хорошо.");
+        var incompleteModelFolder = Directory.CreateDirectory(Path.Combine(folder, "Неполная модель")).FullName;
+        File.WriteAllText(Path.Combine(incompleteModelFolder, "qwen2.5-1.5b-instruct-q4_k_m.gguf"), "GGUF");
+        try
+        {
+            await localAnswers.Ask("Что такое радуга?", "Аура", System.Threading.CancellationToken.None,
+                modelFolder: incompleteModelFolder);
+            Check(false, "an incomplete answer model must be rejected");
+        }
+        catch (InvalidDataException) { }
+        File.WriteAllText(Path.Combine(folder, "Проверка файла модели.txt"),
+            "Неполная модель отклонена. Подтверждения обрабатываются без модели.");
+
         await CheckSpokenReply("Аура, можешь сделать скрин?", "Команда скриншота распознана");
         await CheckSpokenReply("Аура, поставь видео на паузу", "Медиакоманда: pause");
         await CheckSpokenReply("Аура, включи следующий трек", "Медиакоманда: next");

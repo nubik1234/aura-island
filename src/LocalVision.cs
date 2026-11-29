@@ -18,14 +18,14 @@ internal sealed partial class LocalAnswers
         if (modelPath is null || projectorPath is null)
             throw new FileNotFoundException("Модель анализа изображений отсутствует.");
 
-        var parameters = new ModelParams(NativeModelPath(modelPath))
+        var parameters = new ModelParams(modelPath)
         {
             ContextSize = 4096,
             GpuLayerCount = 0,
             Threads = Math.Clamp(Environment.ProcessorCount / 2, 2, 8)
         };
         using var weights = LLamaWeights.LoadFromFile(parameters);
-        using var projector = MtmdWeights.LoadFromFile(NativeModelPath(projectorPath), weights,
+        using var projector = MtmdWeights.LoadFromFile(projectorPath, weights,
             MtmdContextParams.Default());
         using var context = weights.CreateContext(parameters);
         var executor = new InteractiveExecutor(context, projector);

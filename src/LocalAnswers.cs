@@ -1,8 +1,9 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using LLama;
@@ -27,9 +28,18 @@ internal sealed partial class LocalAnswers : IDisposable
 
     static LocalAnswers()
     {
-        LLama.Native.NativeLibraryConfig.All.WithSearchDirectory(AppContext.BaseDirectory)
-            .WithCuda(false).WithVulkan(false);
+        // LLamaSharp's .NET Standard assembly has no native resolver of its own.
+        var cpu = Avx2.IsSupported && Fma.IsSupported && Bmi1.IsSupported && Bmi2.IsSupported ? "avx2" :
+            Avx.IsSupported ? "avx" : "noavx";
+        var directory = Path.Combine(AppContext.BaseDirectory, "runtimes", "win-x64", "native", cpu);
+        NativeLibrary.SetDllImportResolver(typeof(LLamaWeights).Assembly, (name, _, _) =>
+            name is "llama" or "mtmd" or "ggml" or "ggml-base"
+                ? LoadLibraryEx(Path.Combine(directory, name + ".dll"), IntPtr.Zero, 0x1100)
+                : IntPtr.Zero);
     }
+
+    [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode)]
+    private static extern IntPtr LoadLibraryEx(string path, IntPtr reserved, uint flags);
 
     public async Task<string> Ask(string question, string assistant, CancellationToken token, string language = "ru", string? modelFolder = null)
     {
@@ -46,14 +56,14 @@ internal sealed partial class LocalAnswers : IDisposable
                     GpuLayerCount = 0,
                     Threads = Math.Clamp(Environment.ProcessorCount / 3, 1, 4)
                 };
-                using var temporaryWeights = keepWeights ? null : LLamaWeights.LoadFromFile(parameters);
+                using var temporaryWeights = keepWeights ? null : LoadAnswerWeights(parameters, path);
                 var weights = temporaryWeights ?? GetCachedWeights(path, parameters);
                 token.ThrowIfCancellationRequested();
                 var executor = new StatelessExecutor(weights, parameters);
                 var response = new StringBuilder();
                 var cleanedQuestion = question[..Math.Min(1200, question.Length)].Replace("<|", "< |");
                 var name = assistant.Replace("<|", "< |");
-                var replyLanguage = language == "en" ? "по-английски" : "по-русски";
+                var replyLanguage = language == "en" ? "по-английски" : "по-русски. Известные географические названия пиши кириллицей";
                 var prompt = $"<|im_start|>system\nТы помощник по имени {name}. Отвечай кратко и {replyLanguage}. Говоря о себе по-русски, используй мужской род. Для задач используй обычный текст и символы ×, ÷, ², ³. Пиши каждое решение с новой строки. Не используй LaTeX, знаки доллара для формул и разметку Markdown. Если не знаешь ответа, скажи об этом. Отвечай только на вопрос. Не утверждай, что открыл программу, запустил воспроизведение или выполнил другое действие.<|im_end|>\n" +
                     $"<|im_start|>user\n{cleanedQuestion}<|im_end|>\n<|im_start|>assistant\n";
                 await foreach (var fragment in executor.InferAsync(prompt, new InferenceParams
@@ -69,6 +79,9 @@ internal sealed partial class LocalAnswers : IDisposable
                 var reasoningEnd = result.LastIndexOf("</think>", StringComparison.OrdinalIgnoreCase);
                 if (reasoningEnd >= 0) result = result[(reasoningEnd + "</think>".Length)..].Trim();
                 else if (result.StartsWith("<think>", StringComparison.OrdinalIgnoreCase)) result = "";
+                if (language != "en")
+                    result = Regex.Replace(result, @"(?<![\p{L}\d])[тt][оo][кk][иiуy][оo](?![\p{L}\d])",
+                        "Токио", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 return result.Length == 0 ? "Модель вернула пустой ответ." : result;
             }, token).ConfigureAwait(false);
         }
@@ -89,9 +102,22 @@ internal sealed partial class LocalAnswers : IDisposable
         if (cachedWeights is not null && string.Equals(path, cachedPath, StringComparison.OrdinalIgnoreCase))
             return cachedWeights;
         ReleaseWeights();
-        cachedWeights = LLamaWeights.LoadFromFile(parameters);
+        cachedWeights = LoadAnswerWeights(parameters, path);
         cachedPath = path;
         return cachedWeights;
+    }
+
+    private static LLamaWeights LoadAnswerWeights(ModelParams parameters, string path)
+    {
+        try { return LLamaWeights.LoadFromFile(parameters); }
+        catch (LLama.Exceptions.LoadWeightsFailedException error)
+        {
+            using var file = File.OpenRead(path);
+            var hash = System.Security.Cryptography.SHA256.HashData(file);
+            if (Convert.ToHexString(hash) != AnswerModelSha256)
+                throw new InvalidDataException("Проверка файла модели не прошла.", error);
+            throw;
+        }
     }
 
     private void ReleaseIdleWeights()
@@ -115,7 +141,9 @@ internal sealed partial class LocalAnswers : IDisposable
     {
         var path = LocateModel(Model, modelFolder) ?? throw new FileNotFoundException("Локальная модель отсутствует");
         ActiveModel = Model;
-        return NativeModelPath(path);
+        if (new FileInfo(path).Length != AnswerModelSize)
+            throw new InvalidDataException("Неверный размер файла модели.");
+        return path;
     }
 
     private static string? LocateModel(string name, string? folderOverride = null)
@@ -133,18 +161,6 @@ internal sealed partial class LocalAnswers : IDisposable
         }
         var downloaded = Path.Combine(LegacyModelDirectory, name);
         return File.Exists(downloaded) ? downloaded : null;
-    }
-
-    // Some Windows builds of the inference backend require an ASCII path.
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    private static extern uint GetShortPathName(string source, StringBuilder target, uint capacity);
-
-    private static string NativeModelPath(string path)
-    {
-        if (path.All(character => character <= 127)) return path;
-        var output = new StringBuilder(2048);
-        var length = GetShortPathName(path, output, (uint)output.Capacity);
-        return length > 0 && length < output.Capacity ? output.ToString() : path;
     }
 
     public void Dispose()

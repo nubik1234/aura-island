@@ -154,6 +154,8 @@ internal sealed partial class Island
     {
         if (Regex.IsMatch(question, @"^(?:купи|закажи)\s+"))
             return "Я могу записать покупку в список дел. Скажи «добавь в список дел купить …».";
+        if (question is "понял" or "поняла" or "ясно" or "ок" or "окей" or "хорошо") return "Хорошо.";
+        if (question is "спасибо" or "благодарю") return "Пожалуйста.";
         if (LocalMath.TryAnswer(question) is { } calculation) return calculation;
         if (question is "кто ты" or "как тебя зовут") return $"Я {settings.Name}, твой помощник в Windows.";
         if (question is "что ты умеешь" or "что умеешь") return
@@ -209,9 +211,12 @@ internal sealed partial class Island
         {
             if (!closing && current == interaction)
             {
-                var reason = error.GetBaseException();
+                var reason = error is InvalidDataException ? error : error.GetBaseException();
                 var message = reason switch
                 {
+                    InvalidDataException => "Файл модели неполный или повреждён. Выбери другую папку в параметрах и скачай модель заново.",
+                    LLama.Exceptions.LoadWeightsFailedException =>
+                        "Файл модели прошёл проверку, но Windows не смогла его загрузить. Закрой тяжёлые приложения и попробуй снова.",
                     UnauthorizedAccessException => "Нет доступа к файлу модели. Выбери другую папку в параметрах.",
                     DllNotFoundException or BadImageFormatException or EntryPointNotFoundException =>
                         "Не загрузился компонент локальной модели. Проверь установку Ауры.",

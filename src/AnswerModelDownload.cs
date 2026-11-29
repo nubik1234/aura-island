@@ -16,12 +16,13 @@ internal sealed partial class LocalAnswers
 
     internal static bool HasTextModel(string? folder) => LocateModel(Model, folder) is not null;
 
+    private const long AnswerModelSize = 1117320736;
+    private const string AnswerModelSha256 = "6A1A2EB6D15622BF3C96857206351BA97E1AF16C30D7A74EE38970E434E9407E";
+
     internal static async Task DownloadTextModel(string? folder, CancellationToken cancellation)
     {
         if (HasTextModel(folder)) return;
         var modelDirectory = string.IsNullOrWhiteSpace(folder) ? DefaultAnswerModelFolder : folder;
-        const long size = 1117320736;
-        const string sha256 = "6A1A2EB6D15622BF3C96857206351BA97E1AF16C30D7A74EE38970E434E9407E";
         var url = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/" + Model;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         timeout.CancelAfter(TimeSpan.FromHours(2));
@@ -32,7 +33,7 @@ internal sealed partial class LocalAnswers
         using var client = new HttpClient();
         using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
         response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength is long length && length != size)
+        if (response.Content.Headers.ContentLength is long length && length != AnswerModelSize)
             throw new IOException("Неверный размер модели.");
 
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -46,11 +47,11 @@ internal sealed partial class LocalAnswers
                 int read;
                 while ((read = await input.ReadAsync(buffer.AsMemory(), token)) > 0)
                 {
-                    if (scratch.Position + read > size) throw new IOException("Неверный размер модели.");
+                    if (scratch.Position + read > AnswerModelSize) throw new IOException("Неверный размер модели.");
                     hash.AppendData(buffer, 0, read);
                     await scratch.WriteAsync(buffer.AsMemory(0, read), token);
                 }
-                if (scratch.Position != size || Convert.ToHexString(hash.GetHashAndReset()) != sha256)
+                if (scratch.Position != AnswerModelSize || Convert.ToHexString(hash.GetHashAndReset()) != AnswerModelSha256)
                     throw new IOException("Проверка модели не прошла.");
             }
             File.Move(staging, destination);
