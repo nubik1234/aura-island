@@ -155,7 +155,9 @@ internal sealed partial class Island
         };
     }
 
-    private void OpenBrowserExtensionInstall()
+    private void OpenBrowserExtensionInstall() => RevealExtension(true);
+
+    private void RevealExtension(bool openBrowser)
     {
         try
         {
@@ -164,15 +166,28 @@ internal sealed partial class Island
                 package = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Расширение для браузера", "Аура 1.4.crx"));
             if (!File.Exists(package)) { Announce("Файл расширения не найден"); return; }
 
-            if (BrowserPath(BrowserChoice.Yandex) is { } browser)
+            if (openBrowser)
             {
-                var launch = new ProcessStartInfo(browser) { UseShellExecute = false };
-                launch.ArgumentList.Add("browser://tune");
-                Process.Start(launch)?.Dispose();
+                try
+                {
+                    if (BrowserPath(BrowserChoice.Yandex) is { } browser)
+                    {
+                        var launch = new ProcessStartInfo(browser) { UseShellExecute = false };
+                        launch.ArgumentList.Add("browser://tune");
+                        Process.Start(launch)?.Dispose();
+                    }
+                }
+                catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+                { /* The extension folder is available even if the browser cannot start. */ }
             }
-            var explorer = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
-            explorer.ArgumentList.Add("/select," + package);
-            Process.Start(explorer)?.Dispose();
+            if (!ExtensionLocation.Select(package))
+            {
+                var folder = Path.GetDirectoryName(package)!;
+                Desktop.Open(folder);
+                Announce($"Файл расширения — {Path.GetFileName(package)}");
+                return;
+            }
+            if (!openBrowser) return;
             Announce("Перетащи выделенный CRX на страницу расширений и подтверди установку");
         }
         catch (Exception error) when (error is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)

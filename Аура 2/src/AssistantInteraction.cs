@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -17,6 +17,7 @@ internal sealed partial class Island
     private CancellationTokenSource? answerRequest;
     private long interaction;
     private volatile bool voiceBusy;
+    private DateTimeOffset wakeLimit;
     private string heardRequest = "";
     private bool handlingVoice, responseStarted;
     private DateTimeOffset thinkingSince;
@@ -28,7 +29,7 @@ internal sealed partial class Island
         if (stage == AssistantStage.Thinking) thinkingSince = DateTimeOffset.Now;
         else if (stage is AssistantStage.Done or AssistantStage.Error)
         {
-            var remaining = TimeSpan.FromMilliseconds(420) - (DateTimeOffset.Now - thinkingSince);
+            var remaining = TimeSpan.FromMilliseconds(90) - (DateTimeOffset.Now - thinkingSince);
             if (remaining > TimeSpan.Zero)
             {
                 var stamp = interaction;
@@ -112,6 +113,7 @@ internal sealed partial class Island
         if (addressed is not null)
         {
             wakePending = true;
+            wakeLimit=DateTimeOffset.Now.AddSeconds(42);
             wakeUntil = DateTimeOffset.Now.AddSeconds(12);
             if (addressed.Length == 0)
             {
@@ -197,7 +199,12 @@ internal sealed partial class Island
         voiceBusy = true;
         try
         {
-            var answer = await localAnswers.Ask(question, settings.Name, request.Token, language, settings.AnswerModelFolder);
+            var answer = await localAnswers.Ask(question, settings.Name, request.Token, language, settings.AnswerModelFolder,
+                progress: partial => Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if(!closing && current==interaction && answerRequest==request && voiceBusy && assistantPopup?.IsVisible==true)
+                        assistantPopup.Reply.Text=$"Услышал: «{heardRequest}»\n\n{FormatAssistantReply(partial)}";
+                })));
             if (!closing && current == interaction) SetAssistantStage(AssistantStage.Done, answer);
         }
         catch (OperationCanceledException)

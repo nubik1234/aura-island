@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
@@ -41,7 +41,7 @@ internal sealed partial class LocalAnswers : IDisposable
     [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode)]
     private static extern IntPtr LoadLibraryEx(string path, IntPtr reserved, uint flags);
 
-    public async Task<string> Ask(string question, string assistant, CancellationToken token, string language = "ru", string? modelFolder = null, bool translate = false)
+    public async Task<string> Ask(string question, string assistant, CancellationToken token, string language = "ru", string? modelFolder = null, bool translate = false, Action<string>? progress = null)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -61,6 +61,7 @@ internal sealed partial class LocalAnswers : IDisposable
                 token.ThrowIfCancellationRequested();
                 var executor = new StatelessExecutor(weights, parameters);
                 var response = new StringBuilder();
+                long lastUpdate=0;
                 var cleanedQuestion = question[..Math.Min(1200, question.Length)].Replace("<|", "< |");
                 var name = assistant.Replace("<|", "< |");
                 var replyLanguage = language == "en" ? "по-английски" : "по-русски. Известные географические названия пиши кириллицей";
@@ -75,6 +76,12 @@ internal sealed partial class LocalAnswers : IDisposable
                 }, token))
                 {
                     response.Append(fragment);
+                    if(progress!=null && Environment.TickCount64-lastUpdate>=180 && response.Length>=3)
+                    {
+                        lastUpdate=Environment.TickCount64;
+                        var partial=response.ToString().Trim();
+                        if(!partial.Contains('<') && partial.Length>0)progress(partial);
+                    }
                 }
                 token.ThrowIfCancellationRequested();
                 var result = response.ToString().Trim();

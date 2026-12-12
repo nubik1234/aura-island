@@ -109,5 +109,9 @@ jobs:
           if ($version -eq "1.2.5") { $notes += " Пауза, переключение треков, скриншоты и открытие подписок YouTube распознаются быстрее. На компьютерах с достаточной ОЗУ модель ответов остаётся загруженной 45 секунд после запроса. Ошибки модели теперь выводятся подробнее." }
           if ($version -eq "1.2.6") { $notes += " Исправлена загрузка локальной модели из папок с кириллицей и другими символами Unicode. Неполные и повреждённые файлы модели распознаются отдельно. Короткие подтверждения обрабатываются без запуска модели." }
           if ($version -eq "1.3.0") { $notes += " Добавлены голосовые режимы, выбор вкладок верхней панели и аватары. Заметки можно удалять и возвращать. Улучшено распознавание ChatGPT и Discord. Для исправлений Яндекс Музыки установите расширение Aura-Browser.crx версии 1.8." }
+          if ($env:GITHUB_REF_NAME -eq 'v2.2.2') {
+            gh release view $env:GITHUB_REF_NAME --json url
+            exit $LASTEXITCODE
+          }
           gh release create $env:GITHUB_REF_NAME $setup "src/Browser/Aura-Browser.crx" --verify-tag --title "Аура $version" --notes $notes --latest
           if ($LASTEXITCODE) { throw 'GitHub release publication failed.' }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -97,11 +97,24 @@ internal sealed partial class Island
     private readonly CancellationTokenSource speechLifetime = new();
     private readonly SemaphoreSlim speechQueue = new(1);
     private int queuedSpeech;
+    private CancellationTokenSource? backgroundDecode;
 
     private async Task ReceiveSpeech(string fallback, byte[] samples)
     {
         var microphone = voice;
-        if (closing || microphone is null || voiceBusy || dictating || queuedSpeech >= 2) return;
+        if (closing || microphone is null || voiceBusy || dictating) return;
+        var direct=AddressedVoice(fallback);
+        var priority=direct!=null || wakePending;
+        if(!priority && queuedSpeech!=0)return;
+        if(priority)backgroundDecode?.Cancel();
+        var followup=wakePending && DateTimeOffset.Now<=wakeUntil;
+        var quick=direct ?? (followup?Voice.Normalize(fallback):"");
+        if(backgroundDecode!=null && (direct=="" || IsFastSpeechCommand(quick) || ClearRussianQuestion(quick)))
+        {
+            Hear(fallback,"ru",followup);
+            return;
+        }
+        if(queuedSpeech>=3)return;
         var arrival = DateTimeOffset.Now;
         var interactionAtArrival = interaction;
         queuedSpeech++;
@@ -122,7 +135,7 @@ internal sealed partial class Island
                 DisplayAssistant(AssistantStage.Thinking, "Распознаю запрос…");
 
             var fallbackCommand = addressed ?? (allowedFollowup ? Voice.Normalize(fallback) : "");
-            if (IsFastSpeechCommand(fallbackCommand))
+            if (IsFastSpeechCommand(fallbackCommand) || ClearRussianQuestion(fallbackCommand))
             {
                 Hear(fallback, "ru", allowedFollowup);
                 return;
@@ -133,19 +146,25 @@ internal sealed partial class Island
             MultilingualSpeech.Result? recognized = null;
             try
             {
-                recognized = await bilingualSpeech.Recognize(samples, speechLifetime.Token, vocabulary);
+                using var decode=CancellationTokenSource.CreateLinkedTokenSource(speechLifetime.Token);
+                if(!priority)backgroundDecode=decode;
+                else if(fallbackCommand.Length>0)decode.CancelAfter(TimeSpan.FromSeconds(3));
+                try { recognized = await bilingualSpeech.Recognize(samples,decode.Token,vocabulary); }
+                catch(OperationCanceledException) when(!speechLifetime.IsCancellationRequested && priority) { }
+                finally {if(backgroundDecode==decode)backgroundDecode=null;}
             }
             catch (OperationCanceledException) { return; }
             catch (Exception) { /* The Russian decoder can still provide the transcript. */ }
 
-            if (closing || voice != microphone || voiceBusy || dictating) return;
+            if (closing || voice != microphone || voiceBusy || dictating || interactionAtArrival!=interaction && !allowedFollowup) return;
             var transcript = SelectSpeechTranscript(fallback, recognized, allowedFollowup);
             if (transcript is not null)
                 Hear(transcript.Text, transcript.Language, allowedFollowup);
             else if (allowedFollowup)
             {
                 wakePending = true;
-                wakeUntil = DateTimeOffset.Now.AddSeconds(12);
+                wakeLimit=DateTimeOffset.Now.AddSeconds(42);
+            wakeUntil = DateTimeOffset.Now.AddSeconds(12);
                 DisplayAssistant(AssistantStage.Listening, "Не разобрал команду. Повтори, пожалуйста.");
             }
         }
@@ -156,6 +175,10 @@ internal sealed partial class Island
         }
     }
 
+    internal static bool ClearRussianQuestion(string text) =>
+        Regex.IsMatch(text, @"^(?:кто|что|где|когда|зачем|почему|сколько|какой|какая|какие|какое|как|чем|расскажи|объясни|назови|правда ли|можно ли) [а-я0-9 ]+$")
+        && !Regex.IsMatch(text,@"^(?:что|какая|кто|скажи).*на экране") && !text.Contains(" открой ");
+
     private bool IsFastSpeechCommand(string transcript)
     {
         var command = NormalizeActionPhrase(TranslateEnglishCommand(transcript));
@@ -165,6 +188,9 @@ internal sealed partial class Island
             or "который час" or "сколько времени" or "сбрось таймер")
             return true;
 
+        if (command is "пауза таймера" or "продолжи таймер" or "выключи сигнал" or "покажи текст песни" or "включи мою волну" ||
+            Regex.IsMatch(command,@"^(?:поставь|запусти) таймер на [а-я0-9 ]+ (?:минут[уы]?|секунд[уы]?|час(?:а|ов)?)$") ||
+            settings.AssistantModes.Any(m=>command=="включи режим "+ModeKey(m.Name) || command=="включи "+ModeKey(m.Name)+" режим"))return true;
         var launch = Regex.Match(command, @"^(?:открой|запусти|перейди на)\s+(.+)$");
         if (!launch.Success) return false;
         var target = launch.Groups[1].Value;
@@ -229,6 +255,13 @@ internal sealed partial class Island
         var english = RomanizeName(settings.Name);
         var alias = Voice.AddressedTo(text, english);
         if (alias is not null) return alias;
+        if(english=="pumba")
+        {
+            foreach(var variant in new[]{"пумбо","пумбаа","пумпа","пумб","пумбы","пумбэ","pumbaa","pumbo","пумбa"})
+                if(Voice.AddressedTo(text,variant) is string rest)return rest;
+            var near=Regex.Match(text,@"^(?:тумба|бумба|пума|помба) ((?:который|сколько|почему|расскажи|как|когда|какая|какой|открой|поставь|включи|покажи|скажи|где|кто|что) .+)$");
+            if(near.Success)return near.Groups[1].Value;
+        }
         return english == "aura" ? Voice.AddressedTo(text, "ora") : null;
     }
 

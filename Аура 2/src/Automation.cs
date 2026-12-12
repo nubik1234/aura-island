@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -46,12 +46,7 @@ internal sealed partial class Island
             group.Text = "Сайты";
             autoplay.IsChecked = false;
         });
-        Bind(view, "BrowserExtension", () =>
-        {
-            var folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Расширение для браузера"));
-            if (Directory.Exists(folder)) Desktop.Open(folder);
-            else Announce("Расширение находится в папке проекта");
-        });
+        Bind(view, "BrowserExtension", () => RevealExtension(false));
         Bind(view, "AddSite", () =>
         {
             if (!TrySiteUri(url.Text, out var address))

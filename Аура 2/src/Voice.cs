@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -18,9 +18,9 @@ internal sealed class Voice : IDisposable
     private readonly object gate = new();
     private bool disposed;
     private bool segmentBlocked;
-    private readonly Queue<byte[]> captured = new();
 
-    public Voice(string path, Action<string, byte[]> phrase, Action<Exception> failed, Func<bool> blocked)
+
+    public Voice(string path, Action<string, byte[]> phrase, Action<Exception> failed, Func<bool> blocked, Func<string,string?> address, Action speaking)
     {
         Vosk.Vosk.SetLogLevel(-1);
         model = new Model(path);
@@ -33,6 +33,7 @@ internal sealed class Voice : IDisposable
             model.Dispose();
             throw;
         }
+        var stream=new PhraseBuffer(recognizer,address,phrase,speaking);
         microphone = new WaveInEvent { WaveFormat = new WaveFormat(16000, 16, 1), BufferMilliseconds = 50 };
         microphone.DataAvailable += (_, data) =>
         {
@@ -45,24 +46,13 @@ internal sealed class Voice : IDisposable
                     {
                         if (!segmentBlocked)
                         {
-                            recognizer.Reset();
-                            captured.Clear();
+                            stream.Reset();
                         }
                         segmentBlocked = true;
                         return;
                     }
                     segmentBlocked = false;
-                    captured.Enqueue(data.Buffer.AsSpan(0, data.BytesRecorded).ToArray());
-                    if (captured.Count > 250) captured.Dequeue();
-                    var text = ReadSegment(recognizer, data.Buffer, data.BytesRecorded);
-                    if (text is not null)
-                    {
-                        var audio = captured.SelectMany(segment => segment).ToArray();
-                        captured.Clear();
-                        if (!segmentBlocked && (!string.IsNullOrWhiteSpace(text) || HasSpeechLevel(audio))) phrase(text, audio);
-                        segmentBlocked = false;
-                    }
-
+                    stream.Feed(data.Buffer,data.BytesRecorded);
                 }
                 catch (Exception error) { failed(error); }
             }
@@ -75,7 +65,7 @@ internal sealed class Voice : IDisposable
         catch { Dispose(); throw; }
     }
 
-    private static bool HasSpeechLevel(byte[] audio)
+    internal static bool HasSpeechLevel(byte[] audio)
     {
         var loud = 0;
         for (var offset = 0; offset + 1 < audio.Length; offset += 4)

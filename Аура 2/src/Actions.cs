@@ -266,7 +266,13 @@ internal sealed partial class Island
             var next = await Task.Run(() => new Voice(ModelDirectory,
                 (text, audio) => Dispatcher.BeginInvoke(new Action(() => _ = ReceiveSpeech(text, audio))),
                 error => Dispatcher.BeginInvoke(new Action(() => VoiceError(error))),
-                () => voiceBusy || dictating));
+                () => voiceBusy || dictating, AddressedVoice,
+                () => Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if(!wakePending || voiceBusy || closing || voice==null || DateTimeOffset.Now>wakeUntil || DateTimeOffset.Now>=wakeLimit)return;
+                    wakeUntil=DateTimeOffset.Now.AddSeconds(12);
+                    assistantDismiss?.Stop();assistantDismiss?.Start();
+                }))));
             if (closing) { next.Dispose(); return; }
             voice = next;
             settings.Listen = true;
