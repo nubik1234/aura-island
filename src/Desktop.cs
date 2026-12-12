@@ -46,6 +46,9 @@ internal sealed class Preferences
 {
     public string AnswerModelFolder { get; set; } = "";
     public string Name { get; set; } = "";
+    public string AssistantAvatar { get; set; } = "";
+    public List<string> HiddenTabs { get; set; } = new();
+    public List<AssistantMode> AssistantModes { get; set; } = new();
     public string Note { get; set; } = "";
     public List<JournalNote> Notes { get; set; } = new();
     public List<Todo> Todos { get; set; } = new();

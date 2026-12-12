@@ -11,6 +11,7 @@ internal sealed partial class Island
 {
     private int journalTab;
     private Guid? selectedNote;
+    private JournalNote? deletedNote;
     private (Todo Item, int Index)? removedTodo;
 
     private JournalNote AddJournalNote(string title, string text)
@@ -101,6 +102,30 @@ internal sealed partial class Island
             title.SelectAll();
         });
         Bind(view, "SaveNote", () => { Save(); FilterNotes(); Announce("Заметка сохранена"); });
+        var undoNote = At<Button>(view, "UndoNote");
+        undoNote.Visibility = deletedNote is null ? Visibility.Collapsed : Visibility.Visible;
+        Bind(view, "DeleteNote", () =>
+        {
+            if (entry is null) return;
+            deletedNote = entry;
+            settings.Notes.Remove(entry);
+            selectedNote = null;
+            Save();
+            FilterNotes();
+            undoNote.Visibility = Visibility.Visible;
+            Announce("Заметка удалена");
+        });
+        Bind(view, "UndoNote", () =>
+        {
+            if (deletedNote is null) return;
+            settings.Notes.Add(deletedNote);
+            selectedNote = deletedNote.Id;
+            deletedNote = null;
+            Save();
+            search.Text = "";
+            FilterNotes();
+            undoNote.Visibility = Visibility.Collapsed;
+        });
         FilterNotes();
 
         void CountTodos() => count.Text = $"Выполнено {settings.Todos.Count(item => item.Done)} из {settings.Todos.Count}";

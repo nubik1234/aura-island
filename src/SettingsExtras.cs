@@ -14,6 +14,7 @@ internal sealed partial class Island
 
     private void ConfigureSettingsExtras(FrameworkElement view)
     {
+        ConfigureAssistantCustomization(At<StackPanel>(view, "AssistantCustomization"));
         var hotkey = At<TextBox>(view, "HotkeyCapture");
         var status = At<TextBlock>(view, "Hotkey");
         string Describe(uint modifiers, uint key) => string.Concat(

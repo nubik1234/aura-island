@@ -54,6 +54,9 @@ internal sealed partial class Island
                 assistantPopup.Hide();
             };
         }
+        assistantPopup.Avatar.Source = AssistantAvatar();
+        assistantPopup.Avatar.Visibility = assistantPopup.Avatar.Source is null ? Visibility.Collapsed : Visibility.Visible;
+        assistantPopup.Eyes.Visibility = assistantPopup.Avatar.Source is null ? Visibility.Visible : Visibility.Collapsed;
         message = FormatAssistantReply(message);
         assistantPopup.Display(settings.Name, stage, heardRequest.Length == 0 ? message :
             $"Услышал: «{heardRequest}»" + (message.Length == 0 ? "" : "\n\n" + message));

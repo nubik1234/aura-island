@@ -13,6 +13,7 @@ internal sealed partial class Island
     {
         ("ютуб", "https://www.youtube.com/"), ("youtube", "https://www.youtube.com/"),
         ("яндекс", "https://ya.ru/"), ("яндекс музыка", "https://music.yandex.ru/"),
+        ("chatgpt", "https://chatgpt.com/"),
         ("гугл", "https://www.google.com/"), ("google", "https://www.google.com/")
     };
 
@@ -121,7 +122,7 @@ internal sealed partial class Island
                 if (match.Options.Length > 0)
                     return "Нашёл похожие приложения: " + string.Join(", ", match.Options) + ". Назови полное имя.";
             }
-            if (!explicitFile && !explicitApp && TryRecognizeSite(original, target, out var site))
+            if (!explicitFile && (!explicitApp || target == "chatgpt") && TryRecognizeSite(original, target, out var site))
             {
                 if (!verify) Desktop.Open(site);
                 return $"Открываю {new Uri(site).Host}";
@@ -172,7 +173,8 @@ internal sealed partial class Island
             if (normalized.Contains("подписк", StringComparison.Ordinal))
             { url = "https://www.youtube.com/feed/subscriptions"; return true; }
         }
-        var known = SpokenSites.FirstOrDefault(site => site.Name == normalized);
+        var siteName = DesktopAppAlias(normalized) == "chatgpt" ? "chatgpt" : normalized;
+        var known = SpokenSites.FirstOrDefault(site => site.Name == siteName);
         if (known.Url is not null) { url = known.Url; return true; }
         if (TrySiteUri(original, out var fromAddress)) { url = fromAddress.AbsoluteUri; return true; }
         if (IsLocalPath(original)) { url = ""; return false; }

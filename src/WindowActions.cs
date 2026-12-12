@@ -118,7 +118,7 @@ internal sealed partial class Island
                     return true;
                 var title = buffer.ToString();
                 var clean = Voice.Normalize(title);
-                var score = Math.Max(SimilarNameScore(name, title), SimilarNameScore(name, process.ProcessName));
+                var score = name == "discord" ? 100 : Math.Max(SimilarNameScore(name, title), SimilarNameScore(name, process.ProcessName));
                 if (name.Length > 2 && (" " + clean + " ").Contains(" " + name + " ", StringComparison.Ordinal))
                     score = Math.Max(score, 86);
                 if (score > 0) matches.Add(new WindowMatch(handle, title, score));

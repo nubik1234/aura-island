@@ -12,7 +12,10 @@ internal sealed partial class Island
     private static string DesktopAppAlias(string name) => name switch
     {
         "с тим" or "стим" or "стимм" or "s team" or "ste am" => "steam",
-        "дискорд" or "дискор" => "discord",
+        "дискорд" or "дискор" or "дискорт" or "дис корт" or "дис корд" or "дск орд" or "дскорд"
+            or "дисковод" or "диск" or "скотт" or "дискриминант" or "дискомфорт" => "discord",
+        "chat gpt" or "чат gpt" or "чат гпт" or "чат джипити" or "чад джипити" or "чат джи пи ти"
+            or "чат джи пи тей" or "чад же пяти" or "чат же пяти" or "чад джи пи ти" or "чат г п т" => "chatgpt",
         "майнкрафт" or "майн крафт" or "майн" => "minecraft",
         "контр страйк" or "контр страйк 2" or "каунтер страйк" or "каунтер страйк 2" or "кс 2" or "кс2" or "cs2" => "counter strike 2",
         "дота" or "дота два" or "дота 2" => "dota 2",

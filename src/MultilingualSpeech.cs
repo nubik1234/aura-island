@@ -129,7 +129,7 @@ internal sealed partial class Island
             }
 
             var vocabulary = WindowSpeechVerb(fallbackCommand) is null ? null :
-                $"{settings.Name}, Discord, Дискорд, Telegram, Steam, Chrome.";
+                $"{settings.Name}, Discord, Дискорд, ChatGPT, Чат Джи Пи Ти, Telegram, Steam, Chrome.";
             MultilingualSpeech.Result? recognized = null;
             try
             {
@@ -168,7 +168,8 @@ internal sealed partial class Island
         var launch = Regex.Match(command, @"^(?:открой|запусти|перейди на)\s+(.+)$");
         if (!launch.Success) return false;
         var target = launch.Groups[1].Value;
-        return target is "подписки" or "подпитски" or "подписки на ютубе" or "вкладку подписки" ||
+        var app = Regex.Replace(target, @"^(?:приложени[ея]|программу|сайт|вкладку)\s+", "");
+        return DesktopAppAlias(app) == "chatgpt" || target is "подписки" or "подпитски" or "подписки на ютубе" or "вкладку подписки" ||
             SpokenSites.Any(site => site.Name == target) ||
             settings.Shortcuts.Any(shortcut => Voice.Normalize(shortcut.Name) == target);
     }
@@ -192,13 +193,15 @@ internal sealed partial class Island
     private static string? WindowSpeechVerb(string command)
     {
         var normalized = NormalizeActionPhrase(TranslateEnglishCommand(command));
-        return WindowCommands.Select(item => item.Prefix)
+        return WindowCommands.Select(item => item.Prefix).Concat(new[] { "открой ", "запусти " })
             .FirstOrDefault(prefix => normalized.StartsWith(prefix, StringComparison.Ordinal));
     }
 
     private static int WindowTranscriptScore(string target)
     {
         var canonical = NormalizeWindowTarget(target);
+        if (canonical == "chatgpt")
+            return target is "chatgpt" or "chat gpt" or "чат гпт" ? 3 : 2;
         if (canonical == "discord")
             return Regex.IsMatch(target, @"(?:^|\s)(?:discord|дискорд)(?:\s|$)") ? 3 : 2;
         return canonical != Voice.Normalize(target) && DesktopAppAlias(Voice.Normalize(target)) == canonical ? 2 : 0;
@@ -210,8 +213,9 @@ internal sealed partial class Island
         if (verb is null || WindowSpeechVerb(recognized) != verb) return false;
         var first = NormalizeActionPhrase(TranslateEnglishCommand(fallback))[verb.Length..];
         var second = NormalizeActionPhrase(TranslateEnglishCommand(recognized))[verb.Length..];
-        // Only repair two variants of the same application, never swap different targets.
-        return NormalizeWindowTarget(first) == NormalizeWindowTarget(second) &&
+        var firstApp = NormalizeWindowTarget(first);
+        var secondApp = NormalizeWindowTarget(second);
+        return firstApp == secondApp &&
             WindowTranscriptScore(first) > WindowTranscriptScore(second);
     }
 

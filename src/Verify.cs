@@ -244,6 +244,24 @@ internal sealed partial class Island
         File.WriteAllText(Path.Combine(folder, "Проверка файла модели.txt"),
             "Неполная модель отклонена. Подтверждения обрабатываются без модели.");
 
+        await CheckSpokenReply("Аура, открой чад же пяти", "Открываю chatgpt.com");
+        Check(NormalizeWindowTarget("диск") == "discord" && NormalizeWindowTarget("скотт") == "discord" &&
+            NormalizeWindowTarget("дисковод") == "discord", "Discord speech aliases");
+        var gameMode = new AssistantMode("Игровой режим", "", true);
+        settings.AssistantModes.Add(gameMode);
+        await CheckSpokenReply("Аура, включи игровой режим", "Режим «Игровой режим» включён.");
+        settings.AssistantModes.Remove(gameMode);
+        settings.AssistantAvatar = "raccoon";
+        Check(AssistantAvatar() is BitmapSource { PixelWidth: 490 }, "selectable assistant avatar");
+        settings.AssistantAvatar = "";
+        settings.HiddenTabs.Add("Погода");
+        Navigate("Обзор");
+        var weatherTab = navigation.Single(tab => tab.Name == "Погода").Button;
+        Check(weatherTab.Visibility == Visibility.Collapsed &&
+            rail.ColumnDefinitions[Grid.GetColumn(weatherTab)].Width.Value == 0, "hidden tab reclaims its space");
+        settings.HiddenTabs.Remove("Погода");
+        Navigate("Обзор");
+
         await CheckSpokenReply("Аура, можешь сделать скрин?", "Команда скриншота распознана");
         await CheckSpokenReply("Аура, поставь видео на паузу", "Медиакоманда: pause");
         await CheckSpokenReply("Аура, включи следующий трек", "Медиакоманда: next");
@@ -343,6 +361,15 @@ internal sealed partial class Island
         Check(!alarmRinging, "voice stops timer signal");
         Hear("Аура, запиши проверить заметку");
         Check(settings.Notes.Single().Text == "проверить заметку", "voice note");
+        var screenBeforeNotes = screen;
+        Navigate("Заметки");
+        var notesView = (FrameworkElement)page.Content;
+        At<Button>(notesView, "DeleteNote").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(settings.Notes.Count == 0, "delete selected note");
+        At<Button>(notesView, "UndoNote").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(settings.Notes.Single().Text == "проверить заметку", "restore deleted note");
+        Navigate(screenBeforeNotes);
+
         var legacy = new Preferences { Note = "Старая запись" };
         legacy.ImportLegacyNote();
         legacy.ImportLegacyNote();

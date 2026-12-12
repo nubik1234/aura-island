@@ -292,6 +292,7 @@ internal sealed partial class Island
     private void ExecuteVoice(string command, string spoken, long current, string language)
     {
         command = NormalizeActionPhrase(command);
+        if (TryAssistantMode(command, current)) return;
         switch (command)
         {
             case "открой островок":

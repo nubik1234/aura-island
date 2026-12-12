@@ -1,10 +1,11 @@
 (() => {
-  if (!("mediaSession" in navigator) || location.hostname === "www.youtube.com") return;
+  if (location.hostname === "www.youtube.com") return;
 
   const session = navigator.mediaSession;
   const yandex = /^music\.yandex\.(ru|com|kz|by)$/.test(location.hostname);
   let published = null;
   let publishedKey = "";
+  let publishedPage = "";
   let timer = 0;
 
   const text = value => value?.trim().replace(/\s+/g, " ") || "";
@@ -20,8 +21,13 @@
     } catch { return ""; }
   }
 
-  const waveRoot = () => document.querySelector('[class*="VibePlayerBar_root"],[class*="PlayerBarDesktop_root"]') ||
-    document.querySelector('footer,[class*="PlayerBar_root"]');
+  const playerRoots = '[class*="VibePlayerBar_root"],[class*="PlayerBarDesktop_root"],[class*="PlayerBar_root"],footer';
+  const pauseLabels = 'button[aria-label*="Пауз"],button[aria-label="Pause"],button[title*="Пауз"],button[title="Pause"]';
+  const waveRoot = () => {
+    const visible = Array.from(document.querySelectorAll(playerRoots)).filter(root => root.getClientRects().length);
+    return visible.find(root => root.querySelector(pauseLabels)) ||
+      visible.find(root => root.querySelector('[class*="trackName"],a[href*="/track/"]')) || visible[0];
+  };
   const coverRoot = () => document.querySelector('[class*="VibeArtistCover_cover"],[class*="VibePlayerBar_cover"],[class*="PlayerBarDesktop_cover"]');
   let yandexWasPlaying = false;
 
@@ -41,7 +47,7 @@
     const player = waveRoot();
     if (!player) return null;
     return {
-      title: text(player.querySelector('[class*="trackNameText"],a[href*="/track/"]')?.textContent),
+      title: text(player.querySelector('[class*="trackNameText"],[class*="trackName"],[class*="TrackName"],a[href*="/track/"]')?.textContent),
       artist: text(player.querySelector('[class*="artists"],a[href*="/artist/"]')?.textContent),
       image: artworkOf(player)
     };
@@ -111,10 +117,10 @@
   function publish() {
     const media = Array.from(document.querySelectorAll("video,audio"))
       .find(item => !item.paused && !item.ended && !item.muted && item.volume > 0 && item.readyState >= 2);
-    const wavePlaying = yandex && document.querySelector('[class*="VibePlayerBar_root"] button[aria-label="Пауза"],[class*="PlayerBar_root"] button[aria-label="Пауза"],footer button[aria-label="Пауза"]');
+    const wavePlaying = yandex && (waveRoot()?.querySelector(pauseLabels) || !published && session?.playbackState === "playing");
     if (wavePlaying || yandex && media) yandexWasPlaying = true;
     if (!media && !wavePlaying && !(yandex && yandexWasPlaying && waveRoot())) {
-      if (published && session.metadata === published) {
+      if (published && session?.metadata === published) {
         session.metadata = null;
         session.playbackState = "none";
       }
@@ -123,7 +129,8 @@
       return;
     }
 
-    const original = session.metadata === published ? null : session.metadata;
+    const original = !published || session?.metadata !== published || yandex && publishedPage === location.href
+      ? session?.metadata : null;
     const player = yandex ? yandexTrack() : null;
     const pageTitle = text(document.title);
     const siteTitle = meta("og:site_name") || location.hostname.replace(/^www\./, "");
@@ -140,17 +147,19 @@
 
     if (yandex) window.postMessage({kind:"aura-browser-track", title, artist, image:preview, type:"audio",
       playing:!!(media || wavePlaying), ...yandexTime(getAudio())}, location.origin);
+    if (!session) return;
     if (session.metadata !== published || key !== publishedKey) {
-      if (original?.title === title && (!preview || original.artwork?.some(item => item.src === preview))) {
+      if (original !== published && original?.title === title && (!preview || original.artwork?.some(item => item.src === preview))) {
         published = null;
       } else {
         session.metadata = published = new MediaMetadata({
           title, artist, album, artwork: preview ? [{ src: preview }] : []
         });
         publishedKey = key;
+        publishedPage = location.href;
       }
     }
-    if (published) session.playbackState = "playing";
+    if (published) session.playbackState = media || waveRoot()?.querySelector(pauseLabels) ? "playing" : "paused";
   }
 
   function update() {

@@ -424,7 +424,11 @@ internal sealed partial class Island : Window
         foreach (var item in navigation)
         {
             var selected = item.Name == screen;
-            rail.ColumnDefinitions[Grid.GetColumn(item.Button)].Width = new GridLength(selected ? 2.6 : 1, GridUnitType.Star);
+            var hidden = item.Name != screen && settings.HiddenTabs.Contains(item.Name) &&
+                item.Name is not ("Обзор" or "Параметры");
+            item.Button.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
+            rail.ColumnDefinitions[Grid.GetColumn(item.Button)].Width = hidden ? new GridLength(0) :
+                new GridLength(selected ? 2.6 : 1, GridUnitType.Star);
             item.Button.Margin = new Thickness(2, 0, 2, 0);
             item.Button.Content = selected ? IconLabel(item.Icon, item.Name, out _) : AssetIcon(item.Icon);
             item.Button.Background = selected
@@ -475,8 +479,9 @@ internal sealed partial class Island : Window
             }
         }
         brandName.Text = settings.Name;
+        At<Image>(panel, "Brand").Source = AssistantAvatar() ?? ThemedIcon("aura");
         var displayArt = BrowserBridgeActive ? browserArtwork : BrowserAudioOnly ? null : audibleMetadata || playing && metadataSource == lastPlayingSource ? art : compactArt;
-        compactBadge.Source = alarmRinging ? ThemedIcon("timer") : musicPriority ? displayArt ?? ThemedIcon("play") : ThemedIcon(wakePending ? "mic" : "aura");
+        compactBadge.Source = alarmRinging ? ThemedIcon("timer") : musicPriority ? displayArt ?? ThemedIcon("play") : wakePending ? ThemedIcon("mic") : AssistantAvatar() ?? ThemedIcon("aura");
         compactWave.Active = musicPriority && !alarmRinging;
         compactWave.Visibility = compactWave.Active ? Visibility.Visible : Visibility.Collapsed;
         if (wave is not null) wave.Active = BrowserBridgeActive ? browserPlaying : playing || audibleMetadata || BrowserAudioOnly;

@@ -42,9 +42,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!response.ok || !image || sentCover.get(tab) === image) return;
     sentCover.set(tab, image);
     const png = await coverAsPng(image);
-    if (png && sentCover.get(tab) === image) {
-      await send({...fields, png});
+    if (sentCover.get(tab) !== image) return;
+    if (png) {
+      const result = await send({...fields, png});
+      if (result.ok) return;
     }
+    // Retry a transient cover failure without fetching the same URL on every heartbeat.
+    setTimeout(() => { if (sentCover.get(tab) === image) sentCover.delete(tab); }, 10000);
   })().catch(() => { try { sendResponse(null); } catch {} });
   return true;
 });
