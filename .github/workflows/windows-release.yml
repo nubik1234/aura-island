@@ -32,6 +32,7 @@ jobs:
         shell: pwsh
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
+          if ($version.StartsWith('2.')) { Set-Location 'Аура 2' }
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           if (!(Test-Path $compiler)) {
             choco install innosetup --version=6.7.3 --yes --no-progress
@@ -42,6 +43,7 @@ jobs:
         shell: pwsh
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
+          if ($version.StartsWith('2.')) { Set-Location 'Аура 2' }
           $setup = (Resolve-Path "Релизы/$version/Aura-Setup-x64.exe").Path
           $installation = Join-Path $env:RUNNER_TEMP 'Aura verification'
           $data = New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'AuraIsland')
@@ -83,11 +85,13 @@ jobs:
             if ($voiceProbe.ExitCode -ne 0) { throw 'Models in the custom voice directory did not load.' }
           }
       - name: Publish GitHub release
+        if: github.ref_name != 'v2.2.0' # Prebuilt installer published through the Releases API
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
+          if ($version.StartsWith('2.')) { Set-Location 'Аура 2' }
           $setup = "Релизы/$version/Aura-Setup-x64.exe"
           $notes = @"
           Установщик Ауры для Windows 10/11 x64. Скачайте и запустите файл **Aura-Setup-x64.exe**.
