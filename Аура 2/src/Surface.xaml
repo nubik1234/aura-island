@@ -96,7 +96,7 @@
    <Image x:Name="Badge" Width="29" Height="29" Stretch="UniformToFill"><Image.Clip><RectangleGeometry Rect="0,0,29,29" RadiusX="8" RadiusY="8"/></Image.Clip></Image>
    <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock x:Name="Title" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="SemiBold" Margin="8,0"/><TextBlock x:Name="Sung" FontSize="16" FontWeight="SemiBold" Margin="8,0" Visibility="Collapsed" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource ThemeAccent}"/></StackPanel>
    <a:MusicWave BarBrush="{DynamicResource ThemeMeter}" x:Name="Pulse" Grid.Column="2" Width="43" Height="23" Margin="0,0,9,0"/>
-   <TextBlock x:Name="Info" Grid.Column="3" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/>
+   <StackPanel Grid.Column="3" Orientation="Horizontal"><Border x:Name="Muted2" Visibility="Collapsed" ToolTip="Микрофон выключен" Background="#38FF5275" CornerRadius="12" Margin="0,0,7,0" Padding="4" VerticalAlignment="Center"><Path Stroke="#FFFF99A7" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="16" Height="16" Data="M 5,6 L 5,4 A 3,3 0 0 1 11,4 L 11,7 M 5,6 Q 5,10 9,10 M 2,7 Q 2,13 8,13 L 8,15 M 14,7 Q 14,9 13,10 M 1,1 L 15,15"/></Border><TextBlock x:Name="Info" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/></StackPanel>
   </Grid>
  </DataTemplate>
  <DataTemplate x:Key="Обзор">
@@ -111,6 +111,13 @@
      <TextBlock x:Name="Weather" TextAlignment="Right" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource ThemeDim}"/>
     </StackPanel>
    </Grid></Border>
+   <Button x:Name="Call2" Visibility="Collapsed" Margin="0,0,0,6"><Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template></Button>
+   <Border x:Name="LiveGame" Visibility="Collapsed" CornerRadius="16" Padding="14,11" Margin="3,0,3,7">
+    <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#134344"/><GradientStop Color="#171729" Offset="1"/></LinearGradientBrush></Border.Background>
+    <DockPanel><TextBlock DockPanel.Dock="Right" FontSize="11" Foreground="#75FFCB" VerticalAlignment="Center" FontWeight="Bold" Text="●   В ИГРЕ"/>
+    <TextBlock x:Name="Game2" FontWeight="Bold" FontSize="15" Foreground="White"/></DockPanel>
+   </Border>
+   <ContentControl x:Name="Deck2"/>
    <Border x:Name="StatsPanel" Style="{StaticResource StudioCard}" Padding="13,9" Margin="0,0,0,12"><DockPanel>
      <TextBlock x:Name="ActivityTime" DockPanel.Dock="Right" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ThemeDim}"/>
      <Image x:Name="ActivityIcon" Width="30" Height="30" Margin="0,0,10,0"/>
@@ -293,7 +300,7 @@
     </StackPanel>
     <StackPanel Grid.Column="1" x:Name="NoteEditor">
      <TextBox x:Name="NoteTitle" ToolTip="Название заметки" Margin="0,0,0,8" FontSize="16" FontWeight="SemiBold"/>
-     <TextBox x:Name="Note" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="147" Margin="0,0,0,8"/>
+     <WrapPanel x:Name="EditTools"/><RichTextBox x:Name="Note" Background="{DynamicResource ThemeField}" Foreground="{DynamicResource ThemeInk}" CaretBrush="{DynamicResource ThemeAccent}" Padding="8" BorderThickness="0" VerticalScrollBarVisibility="Auto" Height="147" Margin="0,0,0,8"/>
      <WrapPanel><Button x:Name="SaveNote" Content="Сохранить"/><Button x:Name="DeleteNote" Content="Удалить заметку"/></WrapPanel>
     </StackPanel>
    </Grid></Border>
@@ -335,6 +342,27 @@
   </StackPanel>
  </DataTemplate>
  <DataTemplate x:Key="TodoItem"><Border Margin="0,0,0,5" Padding="8,3" Background="{DynamicResource ThemeButton}" CornerRadius="10"><DockPanel><Button DockPanel.Dock="Right" Content="Удалить" ToolTip="Удалить это дело" Command="{Binding Remove}" Margin="4,0,0,0" Padding="7,4"/><CheckBox IsChecked="{Binding Done, Mode=TwoWay}"><TextBlock Text="{Binding Text}" Foreground="{DynamicResource ThemeDim}" TextWrapping="Wrap" MaxWidth="425"/></CheckBox></DockPanel></Border></DataTemplate>
+ <DataTemplate x:Key="AudioSettings">
+ <StackPanel>
+  <TextBlock Text="Сигнал таймера" FontSize="18" FontWeight="SemiBold"/>
+  <StackPanel x:Name="AlarmOptions"><TextBlock x:Name="AlarmSoundName" Foreground="{DynamicResource ThemeDim}" FontWeight="SemiBold" Margin="0,14,0,6" HorizontalAlignment="Center"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,6">
+      <TextBlock Text="Громкость сигнала" Foreground="{DynamicResource ThemeInk}" VerticalAlignment="Center"/>
+      <Slider x:Name="AlarmVolume" Width="135" Margin="10,0" Minimum="0" Maximum="100"
+              TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Громкость сигнала таймера"/>
+      <TextBlock x:Name="AlarmVolumeLabel" Foreground="{DynamicResource ThemeAccent}" Width="44" VerticalAlignment="Center"/>
+    </StackPanel>
+    <WrapPanel HorizontalAlignment="Center"><Button x:Name="PickAlarmSound" Content="Выбрать звук"/><Button x:Name="PreviewAlarmSound" Content="Прослушать"/><Button x:Name="DefaultAlarmSound" Content="Стандартный" Margin="0"/></WrapPanel></StackPanel>
+  <Border Height="1" Margin="0,18,0,9" Background="{DynamicResource ThemeOutline}"/>
+  <TextBlock Text="Звук напоминаний" Style="{StaticResource Caption}" Margin="0,10,0,4"/>
+     <WrapPanel><ComboBox x:Name="ReminderTone" Width="170" Margin="0,0,8,0"/>
+      <Button x:Name="PreviewReminder" Content="Прослушать"/><Button x:Name="PickReminderSound" Content="Свой звук…"/></WrapPanel>
+     <WrapPanel Margin="0,4,0,0"><TextBlock Text="Громкость" Foreground="{DynamicResource ThemeInk}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <Slider x:Name="ReminderVolume" Minimum="0" Maximum="100" Width="130" IsMoveToPointEnabled="True" AutomationProperties.Name="Громкость напоминаний"/>
+      <TextBlock x:Name="ReminderVolumeText" Foreground="{DynamicResource ThemeAccent}" Margin="8,0,0,0" VerticalAlignment="Center"/></WrapPanel>
+
+ </StackPanel>
+ </DataTemplate>
  <DataTemplate x:Key="Параметры">
   <StackPanel><TextBlock Text="Параметры" Style="{StaticResource Heading}"/>
    <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Имя помощника" FontSize="18"/><TextBlock x:Name="Example" Style="{StaticResource Caption}"/><WrapPanel><TextBox x:Name="Name" Width="165" MaxLength="48"/><Button x:Name="SaveName" Content="Применить имя" Style="{StaticResource Accent}"/></WrapPanel></StackPanel></Border>
@@ -345,10 +373,20 @@
     <Button x:Name="DownloadAnswerModel" Content="Скачать модель ответов · 1,12 ГБ" HorizontalAlignment="Left"/>
    </StackPanel></Border>
    <Border Style="{StaticResource Tile}"><StackPanel x:Name="AssistantCustomization"/></Border>
-   <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Внешний вид" FontSize="18" Margin="0,0,0,8"/><ComboBox x:Name="SurfaceDesign" Margin="0,0,0,9"/><WrapPanel x:Name="ThemePalette"><Button x:Name="Theme0" Content="Аметист"/><Button x:Name="Theme1" Content="Сирень"/><Button x:Name="Theme2" Content="Орхидея"/><Button x:Name="Theme3" Content="Зелёный"/><Button x:Name="Theme4" Content="Жёлтый"/><Button x:Name="Theme5" Content="Чёрный"/><Button x:Name="Theme6" Content="Синий"/><Button x:Name="Background" Content="Свой фон"/><Button x:Name="Clear" Content="Убрать фон"/></WrapPanel><DockPanel Margin="0,10,0,4"><TextBlock Text="Непрозрачность" Width="130" Foreground="{DynamicResource ThemeDim}"/><Slider x:Name="Transparency" Minimum=".20" Maximum="1" Width="155" HorizontalAlignment="Left" IsMoveToPointEnabled="True" SmallChange=".05" LargeChange=".1"/><TextBlock x:Name="OpacityValue" Margin="9,0,0,0"/></DockPanel><CheckBox x:Name="Fullscreen" Content="Скрывать в полноэкранных приложениях"/><CheckBox x:Name="Notifications" Content="Уведомления Telegram и Discord"/><WrapPanel Margin="0,8"><TextBox x:Name="City" Width="158"/><Button x:Name="WeatherCity" Content="Город для погоды"/></WrapPanel><TextBlock Text="Горячая клавиша" Style="{StaticResource Caption}"/><TextBox x:Name="HotkeyCapture" IsReadOnly="True" Width="185" HorizontalAlignment="Left" ToolTip="Нажми здесь и введи сочетание клавиш"/><TextBlock x:Name="Hotkey" Style="{StaticResource Caption}"/>
-    <CheckBox x:Name="ReminderNotifications" Content="Звук напоминаний Ауры"/>
+   <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Внешний вид" FontSize="18" Margin="0,0,0,8"/><ComboBox x:Name="SurfaceDesign" Margin="0,0,0,9"/><WrapPanel x:Name="ThemePalette"><Button x:Name="Theme0" Content="Аметист"/><Button x:Name="Theme1" Content="Сирень"/><Button x:Name="Theme2" Content="Орхидея"/><Button x:Name="Theme3" Content="Зелёный"/><Button x:Name="Theme4" Content="Жёлтый"/><Button x:Name="Theme5" Content="Чёрный"/><Button x:Name="Theme6" Content="Синий"/><Button x:Name="Background" Content="Свой фон"/><Button x:Name="Clear" Content="Убрать фон"/></WrapPanel><DockPanel Margin="0,10,0,4"><TextBlock Text="Непрозрачность" Width="130" Foreground="{DynamicResource ThemeDim}"/><Slider x:Name="Transparency" Minimum=".20" Maximum="1" Width="155" HorizontalAlignment="Left" IsMoveToPointEnabled="True" SmallChange=".05" LargeChange=".1"/><TextBlock x:Name="OpacityValue" Margin="9,0,0,0"/></DockPanel><CheckBox x:Name="Fullscreen" Content="Скрывать в полноэкранных приложениях"/></StackPanel></Border>
+   <Border Style="{StaticResource Tile}"><StackPanel>
+    <TextBlock Text="Уведомления и звук" FontSize="18" FontWeight="SemiBold"/>
+    <CheckBox x:Name="Notifications" Content="Уведомления Telegram и Discord"/><CheckBox x:Name="ReminderNotifications" Content="Звук напоминаний Ауры"/>
     <TextBlock Text="Telegram и Discord показываются в островке, когда Windows разрешает доступ к их уведомлениям." Style="{StaticResource Caption}"/>
-    <WrapPanel><Button x:Name="TestNotification" Content="Проверить звук"/><Button x:Name="InstallBrowserExtension" Content="Открыть расширение"/><Button x:Name="ShowBrowserExtensionGuide" Content="Как установить расширение"/></WrapPanel>
+    <WrapPanel><Button x:Name="TestNotification" Content="Проверить звук"/></WrapPanel>
+    <ContentControl x:Name="SoundsSettings" HorizontalContentAlignment="Stretch" Margin="0,15,0,0"/>
+   </StackPanel></Border>
+   <Border Style="{StaticResource Tile}"><StackPanel>
+    <TextBlock Text="Город и горячая клавиша островка" FontSize="18" FontWeight="SemiBold"/>
+    <WrapPanel Margin="0,8"><TextBox x:Name="City" Width="158"/><Button x:Name="WeatherCity" Content="Город для погоды"/></WrapPanel><TextBlock Text="Горячая клавиша" Style="{StaticResource Caption}"/><TextBox x:Name="HotkeyCapture" IsReadOnly="True" Width="185" HorizontalAlignment="Left" ToolTip="Нажми здесь и введи сочетание клавиш"/><TextBlock x:Name="Hotkey" Style="{StaticResource Caption}"/>
+
+    <TextBlock Text="Расширение браузера" FontWeight="SemiBold" FontSize="18" Margin="0,13,0,7"/>
+    <WrapPanel><Button x:Name="InstallBrowserExtension" Content="Открыть расширение"/><Button x:Name="ShowBrowserExtensionGuide" Content="Как установить расширение"/></WrapPanel>
     <Border x:Name="BrowserExtensionGuide" Visibility="Collapsed" Background="{DynamicResource ThemeField}" CornerRadius="12" Padding="12" Margin="0,8,0,0">
      <StackPanel>
       <TextBlock Text="Установка в Яндекс Браузер" FontWeight="SemiBold" Foreground="{DynamicResource ThemeInk}"/>

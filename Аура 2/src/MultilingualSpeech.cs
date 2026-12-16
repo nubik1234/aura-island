@@ -101,6 +101,7 @@ internal sealed partial class Island
 
     private async Task ReceiveSpeech(string fallback, byte[] samples)
     {
+        if(reading){Advance(fallback);return;}
         var microphone = voice;
         if (closing || microphone is null || voiceBusy || dictating) return;
         var direct=AddressedVoice(fallback);

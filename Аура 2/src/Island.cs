@@ -169,6 +169,7 @@ internal sealed partial class Island : Window
             if (firstVisit && !Welcome()) { Close(); return; }
             RestorePinnedWidgets();
             if(firstVisit && !opened) SetOpen(true);
+            StartExtras();
             ticker.Start();
             mediaTicker.Start();
             StartBrowserBridge();
@@ -184,6 +185,8 @@ internal sealed partial class Island : Window
         Closing += (_, _) =>
         {
             closing = true;
+            StopPad23();attraction.Stop();StopReading();EndSession();toast2?.Close();
+            foreach(var w in new List<Window>(floats.Values))w.Close();
             if (stayAwake) SetAwake(false, announce: false);
             awakeTimer.Stop();
             dictationKeyTimer.Stop();
@@ -243,6 +246,7 @@ internal sealed partial class Island : Window
     {
         if (msg != Desktop.HotkeyMessage) return IntPtr.Zero;
         var id = parameter.ToInt32();
+        if(registered.TryGetValue(id,out var binding)){handled=true;DeckPress(binding);return IntPtr.Zero;}
         if (id is >= 2 and <= 5)
         {
             handled = true;
@@ -281,8 +285,8 @@ internal sealed partial class Island : Window
     private void Position()
     {
         var area = IslandWorkArea();
-        Left = area.Left + (area.Width - ActualWidth) / 2;
-        Top = area.Top + 12;
+        Left = area.Left + (area.Width - ActualWidth) / 2 + pull.X;
+        Top = area.Top + 12 + pull.Y;
         layers.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, ActualWidth-shell.Margin.Left-shell.Margin.Right),
             Math.Max(0, ActualHeight-shell.Margin.Top-shell.Margin.Bottom)), 24, 24);
         PositionAssistant();
@@ -293,6 +297,7 @@ internal sealed partial class Island : Window
     private void SetOpen(bool value)
     {
         if (opened == value) return;
+        if(value && attraction.IsEnabled)ResetPull();
         opened = value;
         UpdateWidgetTimers();
         var area = IslandWorkArea();
@@ -411,6 +416,7 @@ internal sealed partial class Island : Window
         var core = Paint(tone).Color;
         var flare = Paint(glow).Color;
         var ink = Paint(accent).Color;
+        SyncPalette23(core,flare,ink);
         var design = Math.Clamp(settings.SurfaceDesign, 0, 2);
         var cardBase = design == 2 ? MixColor(core, Colors.Black, .35) : core;
         Brush Gradient(Color start, Color end, double angle) => new LinearGradientBrush(start, end, angle);
@@ -424,7 +430,7 @@ internal sealed partial class Island : Window
         var drawing = new DrawingGroup();
         var bounds = new RectangleGeometry(new Rect(0, 0, Wide, Tall));
         drawing.Children.Add(new GeometryDrawing(Paint(tone), null, bounds));
-        var tinted = settings.Theme >= 3;
+        var tinted = settings.Theme != 0;
         ImageSource? backdrop = tinted ? null : Art("surface");
         if (File.Exists(settings.Wallpaper))
         {
@@ -482,8 +488,13 @@ internal sealed partial class Island : Window
         return button;
     }
 
+    private Border? weeklyPanel;
     private void Navigate(string destination)
     {
+        if(weeklyPanel!=null){
+            if(inlineTool.Content==weeklyPanel){inlineTool.Content=null;inlineTool.Visibility=Visibility.Collapsed;}
+            page.Visibility=Visibility.Visible;weeklyPanel=null;
+        }
         wordsList=null; wordsScroller=null; highlighted=-1;
         screen = destination;
         awakeButton = null;
@@ -512,7 +523,7 @@ internal sealed partial class Island : Window
             item.Button.Background = selected
                 ? SelectedTabBrush()
                 : Brushes.Transparent;
-            item.Button.BorderBrush = Paint(item.Name == screen ? "#C09DEB" : "#403052");
+            item.Button.SetResourceReference(Control.BorderBrushProperty,item.Name==screen?"ThemeAccent":"ThemeOutline");
         }
         var view = View(destination);
         ConfigurePage(view);
@@ -548,7 +559,7 @@ internal sealed partial class Island : Window
         var steamStatus = SteamProgressText();
         UpdateTrim();
         shade.Visibility=!opened && winterMode ? Visibility.Visible:Visibility.Collapsed;
-        var desiredWidth = alarmRinging ? 365 : musicPriority && timerSet ? 425 : activeBanner.Length > 0 || musicPriority || steamStatus is not null ? 365 : timerSet ? 310 : Small;
+        var desiredWidth = alarmRinging ? 365 : musicPriority && timerSet ? 425 : activeBanner.Length > 0 || musicPriority || steamStatus is not null || Studio.Discord&&inCall || game!=null ? 365 : timerSet ? 310 : Small;
         if (musicPriority && !alarmRinging && (settings.AutoLyrics || verses.Count>0)) desiredWidth = timerSet ? 536 : 475;
         if (winterMode) desiredWidth += 38;
         if (compactWidth != desiredWidth)
@@ -577,7 +588,7 @@ internal sealed partial class Island : Window
         if (wave is not null) wave.Active = BrowserBridgeActive ? browserPlaying : playing || audibleMetadata || BrowserAudioOnly;
         compactTitle.Text = alarmRinging ? "Таймер · нажми, чтобы выключить звук" : musicPriority
             ? BrowserBridgeActive || playing || audibleMetadata || BrowserAudioOnly ? MediaTitle : compactTrack.Length > 0 ? compactTrack : "Музыка"
-            : activeBanner.Length > 0 ? activeBanner : steamStatus ?? settings.Name;
+            : activeBanner.Length > 0 ? activeBanner : steamStatus ?? (game!=null ? GameLine23() : Studio.Discord && inCall ? callState : settings.Name);
         if (steamProgressLabel is not null) steamProgressLabel.Text = steamStatus ?? "";
         if (steamPlayButton is not null) steamPlayButton.Visibility = settings.TrackSteamDownloads && readySteamGame is not null
             ? Visibility.Visible : Visibility.Collapsed;

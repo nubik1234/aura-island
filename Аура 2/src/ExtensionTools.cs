@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -30,36 +30,59 @@ internal sealed partial class Island
 
     private void ShowWeeklyReport()
     {
-        var board = new StackPanel { Margin = new Thickness(18), Width = 440 };
-        var chart = new StackPanel { Width = 440, Margin = new Thickness(0, 0, 0, 8), Background = (Brush)Resources["ThemeTop"] };
-        board.Children.Add(chart);
-        var days = Enumerable.Range(0, 7).Select(offset => DateTime.Today.AddDays(offset - 6))
-            .Select(date => (Date: date, Data: settings.Days.GetValueOrDefault(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)))).ToArray();
-        var culture = CultureInfo.GetCultureInfo("ru-RU");
-        var maximum = Math.Max(1, days.Max(item => item.Data?.Apps.Values.Sum() ?? 0));
-        void Text(string value, double size = 14) => chart.Children.Add(new TextBlock
-        {
-            Text = value, FontSize = size, Margin = new Thickness(14, 7, 14, 5), Foreground = (Brush)Resources["ThemeInk"]
-        });
-        Text("Последние 7 дней", 23);
-        Text($"Активное время  {Format(TimeSpan.FromSeconds(days.Sum(item => item.Data?.Apps.Values.Sum() ?? 0)))}");
-        foreach (var item in days)
-        {
-            var seconds = item.Data?.Apps.Values.Sum() ?? 0;
-            Text($"{item.Date.ToString("ddd, d MMM", culture)}    {Format(TimeSpan.FromSeconds(seconds))}");
-            chart.Children.Add(new Border { Background = (Brush)Resources["ThemeMeter"], Height = 6,
-                Width = 400 * (double)seconds / maximum, CornerRadius = new CornerRadius(3),
-                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(14, 0, 0, 2) });
+        if(!opened || !IsVisible)Reveal();
+        var board=new StackPanel();
+        var export=Chip("Сохранить PNG",()=>{});
+        board.Children.Add(Pair23(Chip("←   Итоги дня",()=>Navigate("Итоги")),export));
+        var days=Enumerable.Range(0,7).Select(i=>DateTime.Today.AddDays(i-6))
+            .Select(d=>(Date:d,Data:settings.Days.GetValueOrDefault(d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)))).ToArray();
+        var culture=CultureInfo.GetCultureInfo("ru-RU");
+        var values=days.Select(x=>x.Data?.Apps.Values.Sum()??0).ToArray();
+        var maximum=Math.Max(1,values.Max());
+        var body=new StackPanel();
+        var chart=Glass23(body,0,18);board.Children.Add(chart);
+        body.Children.Add(Pair23(Txt23("Последние 7 дней",18,"ink",true),Txt23(days[0].Date.ToString("dd MMM",culture)+"   –   "+DateTime.Today.ToString("dd MMM",culture),13,"soft")));
+        body.Children.Add(Pair23(Txt23(Format(TimeSpan.FromSeconds(values.Sum())),31,"#FFFFFF",true),Txt23("Треков   "+days.Sum(d=>d.Data?.Tracks??0)+"     Снимков   "+days.Sum(d=>d.Data?.Screenshots??0),13,"soft")));
+        var bars=new System.Windows.Controls.Primitives.UniformGrid{Columns=7,Margin=new Thickness(0,10,0,10)};
+        body.Children.Add(bars);
+        var detail=new StackPanel();body.Children.Add(detail);
+        var columns=new Border[7];
+        void Details(int index){
+            for(int j=0;j<7;j++)columns[j].Background=Paint23(index==j?"selection":"#0EFFFFFF");
+            detail.Children.Clear();
+            var day=days[index];
+            detail.Children.Add(Pair23(Txt23(day.Date.ToString("dddd, d MMMM",culture),16,"#FFFFFF",true),Txt23(Format(TimeSpan.FromSeconds(values[index])),17,Hues23[1],true)));
+            if(day.Data==null||values[index]==0){detail.Children.Add(Txt23("В этот день нет записей",14,"soft"));return;}
+            int n=0;
+            foreach(var app in day.Data.Apps.OrderByDescending(a=>a.Value)){
+                var line=new DockPanel{Margin=new Thickness(0,11,0,1)};
+                var art=new Image{Source=ResolveAppIcon(app.Key),Width=25,Height=25,Margin=new Thickness(0,0,10,0)};
+                line.Children.Add(art);
+                var time=Txt23(Format(TimeSpan.FromSeconds(app.Value)),13,"ink");
+                DockPanel.SetDock(time,Dock.Right);line.Children.Add(time);
+                var box=new StackPanel{Margin=new Thickness(0,0,14,0)};
+                box.Children.Add(Txt23(FriendlyName(app.Key),14,"#FFFFFF",true));
+                box.Children.Add(new RevealBar{Height=5,Margin=new Thickness(0,5,0,0),TrackBrush=Paint23("#20FFFFFF"),FillBrush=Paint23(Hues23[n%6]),Fraction=(double)app.Value/values[index]});
+                line.Children.Add(box);detail.Children.Add(line);Arrive23(line,Math.Min(6,n++)*65);
+            }
         }
-        var stats = days.Where(item => item.Data is not null).Select(item => item.Data!).ToArray();
-        Text($"Прослушиваний: {stats.Sum(day => day.TrackPlays.Values.Sum())}    Скриншотов: {stats.Sum(day => day.Screenshots)}");
-        var top = stats.SelectMany(day => day.Apps).GroupBy(pair => pair.Key)
-            .OrderByDescending(group => group.Sum(pair => pair.Value)).Take(3).Select(group => FriendlyName(group.Key));
-        var names = string.Join(", ", top);
-        if (names.Length > 0) Text("Чаще всего: " + names);
-        var export = new Button { Content = "Сохранить PNG" };
-        board.Children.Add(export);
-        var dialog = ShowToolPanel("Итоги недели", board, 490);
+        for(int j=0;j<7;j++){
+            int i=j;var s=new StackPanel();
+            var title=Txt23(values[i]==0?"·":TimeSpan.FromSeconds(values[i]).ToString(@"hh\:mm"),12,"ink");
+            title.HorizontalAlignment=HorizontalAlignment.Center;s.Children.Add(title);
+            var track=new Grid{Height=76,Margin=new Thickness(2,7,2,7)};
+            var bar=new Border{VerticalAlignment=VerticalAlignment.Bottom,Height=Math.Max(3,76d*values[i]/maximum),CornerRadius=new CornerRadius(8),Width=22,
+                Background=new LinearGradientBrush(tints23[i==6?3:0].Color,deep23.Color,90)};
+            track.Children.Add(bar);s.Children.Add(track);Grow23(bar,70*i,true);
+            var label=Txt23(days[i].Date.ToString("ddd",culture),13,"soft",true);label.HorizontalAlignment=HorizontalAlignment.Center;s.Children.Add(label);
+            columns[i]=new Border{Child=s,Margin=new Thickness(2),Padding=new Thickness(0,7,0,7),CornerRadius=new CornerRadius(12)};
+            bars.Children.Add(Bare23(columns[i],()=>Details(i)));
+        }
+        Details(6);
+        Navigate("Итоги");page.Visibility=Visibility.Collapsed;
+        inlineTool.Content=weeklyPanel=new Border{Child=board};inlineTool.Visibility=Visibility.Visible;
+        Arrive23(chart);scroller.ScrollToTop();
+        var dialog=this;
         export.Click += (_, _) =>
         {
             var save = new Microsoft.Win32.SaveFileDialog { Filter = "PNG|*.png", FileName = "Аура — итоги недели.png" };

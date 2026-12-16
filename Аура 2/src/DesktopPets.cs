@@ -30,10 +30,10 @@ internal sealed partial class Island
 
     private void ConfigureDesktopTools(StackPanel panel)
     {
-        panel.Children.Add(new TextBlock { Text = "Рабочий стол и питомец", FontSize = 17, Margin = new Thickness(0, 10, 0, 4) });
+        panel.Children.Add(new TextBlock { Text = "Рабочий стол", FontSize = 17, Margin = new Thickness(0, 10, 0, 4) });
         var pet = new ComboBox { ItemsSource = DesktopPets, SelectedIndex = Math.Clamp(settings.Pet, 0, DesktopPets.Length - 1) };
         var placement = new ComboBox { ItemsSource = new[] { "Питомец сбоку", "Питомец снизу" }, SelectedIndex = settings.PetBelow ? 1 : 0 };
-        pet.IsEnabled = placement.IsEnabled = false;
+        pet.Visibility=Visibility.Collapsed;pet.IsEnabled = placement.IsEnabled = false;
         pet.ItemsSource = new[] { "Питомцы · скоро" };
         pet.SelectedIndex = 0;
         placement.Visibility = Visibility.Collapsed;

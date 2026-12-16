@@ -92,7 +92,7 @@ internal sealed partial class Island
         winter.Visibility=winterMode?Visibility.Visible:Visibility.Collapsed;
         var pad=winterMode?new Thickness(19,8,19,21):new Thickness(0);
         if(shell.Margin!=pad){shell.Margin=pad;if(IsLoaded)Position();}
-        if(!opened&&!transitioning && Height!=FoldedHeight) Height=FoldedHeight;
+        if(!opened&&!transitioning && Height!=FoldedHeight+Math.Abs(stretchY)) Height=FoldedHeight+Math.Abs(stretchY);
     }
     private void PulseIsland(double value)
     {

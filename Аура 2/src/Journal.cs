@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -34,7 +34,8 @@ internal sealed partial class Island
         var search = At<TextBox>(view, "SearchNotes");
         var list = At<ListBox>(view, "NoteList");
         var title = At<TextBox>(view, "NoteTitle");
-        var body = At<TextBox>(view, "Note");
+        var body = At<RichTextBox>(view, "Note");
+        SetupRich(body,At<WrapPanel>(view,"EditTools"));
         var editor = At<StackPanel>(view, "NoteEditor");
         var todo = At<TextBox>(view, "TodoText");
         var tasks = At<ItemsControl>(view, "TodoList");
@@ -67,7 +68,7 @@ internal sealed partial class Island
             if (entry is not null) selectedNote = entry.Id;
             editor.Visibility = entry is null ? Visibility.Hidden : Visibility.Visible;
             title.Text = entry?.Title ?? "";
-            body.Text = entry?.Text ?? "";
+            LoadRich(body,entry);
             updating = false;
         }
         void FilterNotes()
@@ -88,7 +89,10 @@ internal sealed partial class Island
         {
             if (updating || entry is null) return;
             entry.Title = title.Text;
-            entry.Text = body.Text;
+            var range=new System.Windows.Documents.TextRange(body.Document.ContentStart,body.Document.ContentEnd);
+            entry.Text=range.Text.TrimEnd('\r','\n');
+            using var stream=new System.IO.MemoryStream();
+            range.Save(stream,DataFormats.Rtf);entry.Rich=Convert.ToBase64String(stream.ToArray());
             entry.Updated = DateTimeOffset.Now;
         }
         title.LostKeyboardFocus += (_, _) => { Save(); list.Items.Refresh(); };

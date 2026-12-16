@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -23,7 +23,7 @@ internal sealed partial class Island
     private WaveOutEvent? reminderOutput;
     private WaveStream? reminderAudio;
 
-    private void ConfigureReminderSounds(FrameworkElement view)
+    private void ConfigureReminderSounds(FrameworkElement view,Action? refresh=null)
     {
         var tones = At<ComboBox>(view, "ReminderTone");
         var names = Array.ConvertAll(ReminderTones, tone => tone.Label);
@@ -38,7 +38,7 @@ internal sealed partial class Island
             settings.ReminderTone = index;
             settings.ReminderSoundPath = "";
             Save();
-            Navigate("Заметки");
+            if(refresh!=null)refresh();else Navigate("Заметки");
         };
         var slider = At<Slider>(view, "ReminderVolume");
         var label = At<TextBlock>(view, "ReminderVolumeText");
@@ -62,7 +62,7 @@ internal sealed partial class Island
                 if (audio.Length == 0) { Announce("В файле нет звука"); return; }
                 settings.ReminderSoundPath = picker.FileName;
                 Save();
-                Navigate("Заметки");
+                if(refresh!=null)refresh();else Navigate("Заметки");
             }
             catch (Exception) { Announce("Не удалось открыть звуковой файл"); }
         });

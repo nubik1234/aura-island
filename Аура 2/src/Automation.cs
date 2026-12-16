@@ -151,9 +151,9 @@ internal sealed partial class Island
         throw new InvalidOperationException($"Браузер «{BrowserLabels[(int)browser]}» не найден");
     }
 
-    private void ConfigureSystem(FrameworkElement view)
+    private void ConfigureSystem(FrameworkElement view,bool settingsOnly=false)
     {
-        systemView = view;
+        if(!settingsOnly)systemView = view;
         nextSystemUpdate = 0;
         var startup = At<CheckBox>(view, "StartWithWindows");
         try
@@ -228,7 +228,7 @@ internal sealed partial class Island
                 : "Правило сохранено");
         });
         PopulateRules(view);
-        UpdateProcessView(WindowsMonitor.Read());
+        if(!settingsOnly)UpdateProcessView(WindowsMonitor.Read());
     }
 
     private static string StartupCommand => Environment.ProcessPath is { } path && path.EndsWith("Aura.exe", StringComparison.OrdinalIgnoreCase)

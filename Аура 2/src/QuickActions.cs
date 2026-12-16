@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -80,6 +80,11 @@ internal sealed partial class Island
         yield return new("Не спать один час", "сон питание экран", () => SetAwake(true, TimeSpan.FromHours(1)));
         yield return new("Разрешить автоматический сон", "выключить не спать", () => SetAwake(false));
         yield return new("Снимок всего экрана", "скриншот", () => _ = Screenshot());
+        yield return new("Пауза / продолжить", "музыка плеер", () => _ = MediaControl("toggle"));
+        yield return new("Следующий трек", "музыка плеер", () => _ = MediaControl("next"));
+        yield return new("Предыдущий трек", "музыка плеер", () => _ = MediaControl("previous"));
+        yield return new("Микрофон Discord", "звук голосовой канал", ()=>{if(Studio.Discord&&discordMuted.HasValue)VoiceButton23();else Toast2("Проверь голосовой канал в параметрах связи");});
+        yield return new("Микрофон связи Windows", "выключить включить звук", FlipMic);
         yield return new("Найти музыку", "песня трек исполнитель", ShowMusicSearch);
         yield return new("Интернет-радио", "радиостанции эфир", () => _ = ShowRadioStations());
         yield return new("Текст песни", "слова песни lyrics", () => _ = ShowTrackLyrics());

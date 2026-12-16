@@ -18,6 +18,9 @@ internal sealed class Voice : IDisposable
     private readonly object gate = new();
     private bool disposed;
     private bool segmentBlocked;
+    public volatile Action<string>? Prompt;
+    private Action<string>? activePrompt;
+    private int previewBytes;
 
 
     public Voice(string path, Action<string, byte[]> phrase, Action<Exception> failed, Func<bool> blocked, Func<string,string?> address, Action speaking)
@@ -52,7 +55,23 @@ internal sealed class Voice : IDisposable
                         return;
                     }
                     segmentBlocked = false;
-                    stream.Feed(data.Buffer,data.BytesRecorded);
+                    var prompt=Prompt;
+                    if(prompt!=activePrompt){
+                        stream.Reset();previewBytes=0;activePrompt=prompt;
+                    }
+                    if(prompt==null)stream.Feed(data.Buffer,data.BytesRecorded);
+                    else
+                    {
+                        bool end=recognizer.AcceptWaveform(data.Buffer,data.BytesRecorded);
+                        previewBytes+=data.BytesRecorded;
+                        if(!end && previewBytes<8000)return;
+                        previewBytes=0;
+                        using var json=JsonDocument.Parse(end?recognizer.Result():recognizer.PartialResult());
+                        var root=json.RootElement;
+                        if(end && root.TryGetProperty("alternatives",out var options) && options.GetArrayLength()>0)root=options[0];
+                        if(root.TryGetProperty(end?"text":"partial",out var value) && value.GetString() is { Length:>0 } words)
+                            prompt(words);
+                    }
                 }
                 catch (Exception error) { failed(error); }
             }

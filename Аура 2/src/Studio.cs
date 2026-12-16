@@ -56,10 +56,30 @@ internal sealed partial class Island
 
     private void StudioSettings(StackPanel root)
     {
+        var sounds=At<ContentControl>(root,"SoundsSettings");
+        void BuildAudio(){
+            var audio=View("AudioSettings");
+            ConfigureAlarmSound(audio);ConfigureReminderSounds(audio,BuildAudio);
+            sounds.Content=audio;
+        }
+        BuildAudio();
+        var startup=new StackPanel();
+        foreach(var extra in new[]{DeckSettings(),WidgetSettings(),SessionSettings(),Board(startup)})root.Children.Add(extra);
+        var soon=new StackPanel();
+        soon.Children.Add(Caption2("Скоро в Ауре",23));
+        foreach(var (icon,title,desc) in new[]{
+          ("system","Игровые сессии","Автоматическое начало игры, время, FPS и нагрузка на компьютер."),
+          ("focus","Растяжение островка","Островок потянется к курсору и плавно вернётся на место."),
+          ("apps","Питомцы","Котики и другие компаньоны с реакциями на рабочем столе.")}){
+            var line=new DockPanel();var art=AssetIcon(icon);art.Width=art.Height=34;art.Margin=new Thickness(4,0,14,0);line.Children.Add(art);
+            var words=new StackPanel();words.Children.Add(Txt23(title,17,"ink",true));words.Children.Add(Caption2(desc,13));
+            line.Children.Add(words);var card=Glass23(line,soon.Children.Count);card.IsVisibleChanged+=(_,_)=>{if(card.IsVisible)Arrive23(card);};soon.Children.Add(card);
+        }
+        root.Children.Add(Board(soon));
         var sections = root.Children.OfType<Border>().ToArray();
         var tabs=new WrapPanel();
-        var captions = new[]{"Оформление","Помощник","Инструменты","Модель"};
-        var order = new[]{3,0,2,1};
+        var captions = new[]{"Оформление","Помощник","Инструменты","Модель","Stream Deck","Виджеты","Связь и игры","Звук и уведомления","Общие","Автозапуск","Скоро"};
+        var order = new[]{3,0,2,1,6,7,8,4,5,9,10};
         void Select(int id)
         {
             for(int j=0;j<sections.Length;j++)
@@ -69,6 +89,14 @@ internal sealed partial class Island
                 b.SetResourceReference(BackgroundProperty,j==id?"ThemeAccent":"ThemeButton");
                 b.SetResourceReference(ForegroundProperty,j==id?"ThemeInkDark":"ThemeInk");
             }
+            if(id==9&&startup.Children.Count==0){
+                var system=(StackPanel)View("Система");
+                ConfigureSystem(system,true);
+                var rules=system.Children[2];
+                system.Children.Remove(rules);
+                startup.Children.Add(rules);
+            }
+            scroller.ScrollToTop();
             sections[order[id]].BeginAnimation(OpacityProperty,new DoubleAnimation(.25,1,TimeSpan.FromMilliseconds(190)));
         }
         for(int j=0;j<captions.Length;j++)
@@ -87,6 +115,7 @@ internal sealed partial class Island
         var options=new StackPanel();
         IslandOptions(options);
         appearance.Children.Insert(2,options);
+
         Select(0);
     }
 

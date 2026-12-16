@@ -47,7 +47,11 @@ internal sealed partial class Island
 
     private void ConfigureOverview(FrameworkElement view)
     {
+        if(Studio.Deck)DeckDefaults();
         ConfigureOverviewUpdate(view);
+        var call=Bind(view,"Call2",VoiceButton23);
+        if(Studio.Discord){call.Visibility=Visibility.Visible;call.Content=Glass23(Txt23("Discord   ·   Проверяю подключение…"),0,11);}
+        if(Studio.Deck)At<ContentControl>(view,"Deck2").Content=Studio.Keys.Count>0?Tiles():Caption2("Назначь действия в Параметрах → Stream Deck");
         Bind(view,"SongWords",ToggleSongPanel);
         SetupSongPanel(view);
         steamProgressLabel = At<TextBlock>(view, "SteamProgress");
@@ -189,6 +193,16 @@ internal sealed partial class Island
             At<TextBlock>(report, "FocusMetric").Text = Format(TimeSpan.FromSeconds(day.FocusSeconds));
         }
         At<Button>(report, "Begin").Content = "Повторить";
+        Arrive23(At<TextBlock>(report,"Total"));
+        var cards=At<System.Windows.Controls.Primitives.UniformGrid>(report,"Metrics");
+        for(int i=0;i<cards.Children.Count;i++){
+            var tile=(Border)cards.Children[i];
+            tile.Background=Glass23(new Grid(),i).Background;
+            var content=(StackPanel)tile.Child;
+            ((TextBlock)content.Children[0]).Foreground=Paint23("ink");
+            ((TextBlock)content.Children[1]).Foreground=Paint23(Hues23[i]);
+            Arrive23(tile,90*i+130);
+        }
     }
 
     private string FriendlyName(string app)

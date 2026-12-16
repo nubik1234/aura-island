@@ -26,7 +26,7 @@ internal static class Program
             catch (Exception) { return 1; }
         }
         bool nativeMusicCheck = args.Length is 2 or 3 && args[0] == "--verify-native-music";
-        bool verify = nativeMusicCheck || args.Length == 2 && (args[0] == "--verify" || args[0]=="--studio" || args[0]=="--speech-check");
+        bool verify = nativeMusicCheck || args.Length == 2 && (args[0] == "--verify" || args[0]=="--extras" || args[0]=="--studio" || args[0]=="--speech-check");
         using var instance = new Mutex(true, "AuraIsland-Desktop", out var first);
         if (!verify && !first)
         {
@@ -44,7 +44,8 @@ internal static class Program
             {
                 try
                 {
-                    if(args[0]=="--speech-check")await window.SpeechCheck(args[1]);
+                    if(args[0]=="--extras")await window.CheckExtras(args[1]);
+                    else if(args[0]=="--speech-check")await window.SpeechCheck(args[1]);
                     else if(args[0]=="--studio") await window.CheckStudio(args[1]);
                     else if (nativeMusicCheck)
                         File.WriteAllText(args[1], await window.VerifyNativeMusic(args.Length == 3 ? args[2] : "Мне нравится") ?? "Плейлист не запущен");

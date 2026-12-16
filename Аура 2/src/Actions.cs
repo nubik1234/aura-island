@@ -67,6 +67,7 @@ internal sealed partial class Island
 
     private void Tick()
     {
+        if ((long)uptime.Elapsed.TotalSeconds != trackedSecond) ExtraTick();
         UpdateAutomationAndSystem();
         _ = RefreshSteamDownloads();
         var now = DateTimeOffset.Now;
@@ -242,6 +243,7 @@ internal sealed partial class Island
 
     private async Task SetVoice(bool enable)
     {
+        if(reading){Toast2("Сначала останови суфлёр");return;}
         if (voiceStarting) return;
         if (!enable)
         {

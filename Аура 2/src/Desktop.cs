@@ -17,6 +17,7 @@ internal enum BrowserChoice { Default, Yandex, Chrome, Edge, Firefox }
 internal sealed record StartupRule(Guid Id, string ShortcutName, string Process, bool Enabled = true);
 internal sealed class JournalNote
 {
+    public string Rich {get;set;}="";
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Title { get; set; } = "";
     public string Text { get; set; } = "";
@@ -54,6 +55,7 @@ internal sealed class Preferences
     public bool IdleClock { get; set; }
     public bool HideInBrowsers { get; set; }
     public bool TrackSteamDownloads { get; set; }
+    public StudioPrefs Extras {get;set;}=new();
     public bool StudioReady { get; set; }
     public int Pet { get; set; }
     public bool PetBelow { get; set; }
