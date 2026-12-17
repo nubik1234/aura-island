@@ -28,14 +28,32 @@ internal sealed partial class Island
     body.Selection.GetPropertyValue(System.Windows.Documents.TextElement.BackgroundProperty) is SolidColorBrush brush && brush.Color.A>0?Brushes.Transparent:new SolidColorBrush(MixColor(deep23.Color,Colors.Black,.36))));
   Add("•","Пункты",()=>System.Windows.Documents.EditingCommands.ToggleBullets.Execute(null,body));
   Add("1.","Нумерация",()=>System.Windows.Documents.EditingCommands.ToggleNumbering.Execute(null,body));
-  Add("☑","Добавить или отметить пункт",()=>{
+  Add("☑","Добавить или убрать флажок",()=>{
    var p=body.CaretPosition.Paragraph;if(p==null)return;
    var first=p.ContentStart.GetInsertionPosition(System.Windows.Documents.LogicalDirection.Forward);
-   var end=first.GetPositionAtOffset(1)??first;
-   var range=new System.Windows.Documents.TextRange(first,end);
-   if(range.Text is "☑" or "☐")range.Text=range.Text=="☐"?"☑":"☐";
+   var text=first.GetTextInRun(System.Windows.Documents.LogicalDirection.Forward);
+   if(text.StartsWith("☐")||text.StartsWith("☑"))
+    first.DeleteTextInRun(text.Length>1 && text[1]==' '?2:1);
    else first.InsertTextInRun("☐ ");
   });
+  body.PreviewMouseLeftButtonDown+=(_,e)=>{
+   if(ToggleNoteAt(body,e.GetPosition(body))){e.Handled=true;Save();}
+  };
+ }
+ static bool ToggleNoteAt(RichTextBox body,Point point){
+
+   var paragraph=body.GetPositionFromPoint(point,false)?.Paragraph;
+   if(paragraph==null)return false;
+   var first=paragraph.ContentStart.GetInsertionPosition(System.Windows.Documents.LogicalDirection.Forward);
+   var text=first.GetTextInRun(System.Windows.Documents.LogicalDirection.Forward);
+   if(text.Length==0 || text[0] is not ('☐' or '☑'))return false;
+   var end=first.GetPositionAtOffset(1)!;
+   var hit=Rect.Union(first.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward),
+                      end.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward));
+   hit.Inflate(2,1);
+   if(!hit.Contains(point))return false;
+   new System.Windows.Documents.TextRange(first,end).Text=text[0]=='☐'?"☑":"☐";
+   return true;
  }
  void LoadRich(RichTextBox body,JournalNote? note)
  {

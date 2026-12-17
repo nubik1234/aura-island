@@ -23,7 +23,7 @@ internal sealed partial class Island
     private Forms.ToolStripMenuItem? updateMenu;
     private bool updateBusy;
     private Version? notifiedVersion;
-    private sealed record ReleaseUpdate(Version Version, Uri Url, string Hash, long Size);
+    private sealed record ReleaseUpdate(Version Version, Uri Url, string Hash, long Size, string Notes);
 
     private static string ReleaseRepository => typeof(Island).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -64,6 +64,7 @@ internal sealed partial class Island
     {
         if (closing || updateBusy) return;
         updateBusy = true;
+        if(manual)UpdateButtonText("Проверяю обновления…");
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get,
@@ -80,14 +81,14 @@ internal sealed partial class Island
             {
                 notifiedVersion = null;
                 UpdateButtonText("Проверить обновления");
-                if (manual) MessageBox.Show("Подходящих обновлений пока нет.", "Аура");
+                if (manual) ShowUpdate("Аура актуальна", $"Установлена версия {current.ToString(3)}. Более свежих обновлений пока нет.");
                 return;
             }
             if (updateMenu is not null) updateMenu.Text = $"Обновить Ауру до {update.Version}";
             UpdateButtonText($"Обновить до {update.Version}");
             if (manual)
             {
-                if (ConfirmUpdate(update.Version)) await InstallUpdate(update);
+                ShowUpdate($"Аура {update.Version}",update.Notes,update);
             }
             else if (notifiedVersion != update.Version)
             {
@@ -99,7 +100,8 @@ internal sealed partial class Island
         catch (Exception ex) when (ex is IOException or HttpRequestException or JsonException or
             InvalidOperationException or TaskCanceledException or System.ComponentModel.Win32Exception)
         {
-            if (manual) MessageBox.Show("Не удалось получить или установить обновление.", "Аура");
+            UpdateButtonText("Проверить обновления");
+            if (manual) ShowUpdate("Нет связи с GitHub","Проверь подключение и повтори проверку позже.");
         }
         finally { updateBusy = false; }
     }
@@ -119,30 +121,67 @@ internal sealed partial class Island
             var size = asset.GetProperty("size").GetInt64();
             if (hash is not null && hash.StartsWith("sha256:", StringComparison.Ordinal) &&
                 hash.Length == 71 && hash[7..].All(Uri.IsHexDigit) && size is > 0 and < 2_000_000_000)
-                return new ReleaseUpdate(version, new Uri(expected), hash[7..], size);
+                return new ReleaseUpdate(version, new Uri(expected), hash[7..], size, release.TryGetProperty("body",out var notes)?notes.GetString()??"":"");
         }
         return null;
     }
 
-    private static bool ConfirmUpdate(Version version)
+    private void ShowUpdate(string title,string notes,ReleaseUpdate? update=null)
     {
-        var dialog = new Window { Title = "Обновление Ауры", Width = 380, SizeToContent = SizeToContent.Height,
-            ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen, Topmost = true };
-        var content = new StackPanel { Margin = new Thickness(20) };
-        dialog.Content = content;
-        content.Children.Add(new TextBlock { Text = $"Доступна Аура {version}. После установки приложение откроется снова.",
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var apply = new Button { Content = "Обновить", IsDefault = true, Padding = new Thickness(10, 6, 10, 6) };
-        apply.Click += (_, _) => dialog.DialogResult = true;
-        buttons.Children.Add(apply);
-        buttons.Children.Add(new Button { Content = "Позже", IsCancel = true, Margin = new Thickness(8, 0, 0, 0),
-            Padding = new Thickness(10, 6, 10, 6) });
-        content.Children.Add(buttons);
-        return dialog.ShowDialog() == true;
+        var body=new StackPanel();
+        var dialog=AuraDialog("Обновление Ауры",body,475);
+        var banner=new StackPanel();
+        banner.Children.Add(Txt23(title,26,"ink",true));
+        banner.Children.Add(Caption2(update==null?"Проверка обновлений":$"Windows x64   ·   {update.Size/1048576d:F1} МБ   ·   Автоперезапуск"));
+        var hero=new DockPanel();
+        var emblem=AssetIcon("aura");
+        emblem.Width=emblem.Height=44;
+        emblem.Margin=new Thickness(0,0,16,0);
+        hero.Children.Add(emblem);hero.Children.Add(banner);
+        body.Children.Add(Glass23(hero,3,16));
+        dialog.Loaded+=(_,_)=>Arrive23(emblem,115);
+        if(update!=null){
+            var heading=Txt23("Что нового",17,"ink",true);
+            heading.Margin=new Thickness(5,16,5,0);
+            body.Children.Add(heading);
+            if(string.IsNullOrWhiteSpace(notes))notes="Новая версия готова к установке.";
+        }
+        var description=new TextBlock{Text=System.Text.RegularExpressions.Regex.Replace(notes.Replace("**","").Replace("\r",""),@"(?m)^#{1,6}\s+","").Replace("\n- ","\n• ").Trim().TrimStart('#',' '),FontSize=15,LineHeight=23,TextWrapping=TextWrapping.Wrap};
+        body.Children.Add(new ScrollViewer{Content=description,MaxHeight=205,Margin=new Thickness(5,14,5,14),VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        var status=Caption2(update==null?"":"Настройки сохранятся после установки.");
+        var bar=new ProgressBar{Minimum=0,Maximum=100,Height=7,Margin=new Thickness(4,10,4,12),Visibility=Visibility.Collapsed,Foreground=iconTint,Background=deep23};
+        body.Children.Add(status);body.Children.Add(bar);
+        var row=new WrapPanel{Margin=new Thickness(0,13,0,0),HorizontalAlignment=HorizontalAlignment.Right};
+        body.Children.Add(row);
+        row.Children.Add(Chip(update==null?"Понятно":"Позже",dialog.Close));
+        if(update!=null){
+            var apply=new Button{Content="Скачать и установить",Padding=new Thickness(16,10,16,10),Margin=new Thickness(8,3,3,3)};
+            apply.SetResourceReference(StyleProperty,"Accent");
+            Hover23(apply);
+            row.Children.Add(apply);
+            using var cancel=new CancellationTokenSource();
+            dialog.Closed+=(_,_)=>cancel.Cancel();
+            apply.Click+=async (_,_)=>{
+                if(verify)return;
+                row.Visibility=Visibility.Collapsed;bar.Visibility=Visibility.Visible;
+                status.Text="Подключение…";
+                try{
+                    await InstallUpdate(update,cancel.Token,(percent,label)=>{
+                        status.Text=label;
+                        bar.BeginAnimation(ProgressBar.ValueProperty,new System.Windows.Media.Animation.DoubleAnimation(percent,TimeSpan.FromMilliseconds(160)));
+                    });
+                }catch(Exception error) when(error is IOException or HttpRequestException or OperationCanceledException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException){
+                    if(!cancel.IsCancellationRequested){
+                        status.Text="Обновление прервано. Проверь сеть и место на диске.";
+                        bar.Visibility=Visibility.Collapsed;row.Visibility=Visibility.Visible;
+                    }
+                }
+            };
+            dialog.ShowDialog();
+        }else dialog.ShowDialog();
     }
 
-    private async Task DownloadInstaller(ReleaseUpdate update, string file, CancellationToken token)
+    private async Task DownloadInstaller(ReleaseUpdate update, string file, CancellationToken token, Action<int,string> report)
     {
         using var output = File.Open(file, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
         if (output.Length > update.Size) output.SetLength(0);
@@ -171,12 +210,13 @@ internal sealed partial class Island
             var progress = (int)(output.Position * 100 / update.Size);
             if (progress == percent) continue;
             percent = progress;
+            report(percent,$"Загрузка  ·  {percent}%");
             UpdateButtonText($"Загрузка обновления · {percent}%");
         }
         if (output.Length != update.Size) throw new IOException("Incomplete update");
     }
 
-    private async Task InstallUpdate(ReleaseUpdate update)
+    private async Task InstallUpdate(ReleaseUpdate update,CancellationToken cancel,Action<int,string> report)
     {
         var directory = Path.Combine(Preferences.Folder, "Updates", update.Hash);
         Directory.CreateDirectory(directory);
@@ -185,8 +225,10 @@ internal sealed partial class Island
         UpdateButtonText("Загрузка обновления…");
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(30));
-            await DownloadInstaller(update, file, timeout.Token);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            timeout.CancelAfter(TimeSpan.FromMinutes(30));
+            await DownloadInstaller(update, file, timeout.Token,report);
+            report(100,"Проверяю контрольную сумму…");
             using (var downloaded = File.OpenRead(file))
             {
                 var digest = Convert.ToHexString(await SHA256.HashDataAsync(downloaded, timeout.Token));
@@ -198,6 +240,8 @@ internal sealed partial class Island
                 }
             }
             if (closing) return;
+            timeout.Token.ThrowIfCancellationRequested();
+            report(100,"Запускаю установщик…");
             var installer = new ProcessStartInfo(file) { UseShellExecute = true };
             foreach (var argument in new[] { "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/AURARESTART=1",
                 "/DIR=" + Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory) })

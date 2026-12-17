@@ -198,7 +198,7 @@
    </StackPanel></Border><TextBlock x:Name="Status" Style="{StaticResource Caption}"/>
   </StackPanel>
  </DataTemplate>
- <DataTemplate x:Key="FavoriteRow"><DockPanel Margin="0,0,0,8"><Button DockPanel.Dock="Right" Content="♥" ToolTip="Убрать из понравившихся" Command="{Binding Remove}" MinWidth="39"/><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource ThemeInk}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/><TextBlock Text="{Binding Artist}" Foreground="{DynamicResource ThemeDim}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/></StackPanel></DockPanel></DataTemplate>
+ <DataTemplate x:Key="FavoriteRow"><DockPanel Margin="0,0,0,8"><Button DockPanel.Dock="Right" Content="♥" ToolTip="Убрать из понравившихся" Command="{Binding Remove}" MinWidth="39"/><StackPanel><TextBlock Text="{Binding Title}" FontSize="15" Foreground="{DynamicResource ThemeInk}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/><TextBlock Text="{Binding Artist}" Foreground="{DynamicResource ThemeDim}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/></StackPanel></DockPanel></DataTemplate>
  <DataTemplate x:Key="Время">
   <StackPanel><TextBlock Text="Время" Style="{StaticResource Heading}"/>
    <Border Style="{StaticResource Tile}"><StackPanel HorizontalAlignment="Center" Margin="0,12"><UniformGrid Columns="2" Width="272" HorizontalAlignment="Center"><Button x:Name="TimerTab" Content="Таймер" Height="38" Margin="4,0"/><Button x:Name="WatchTab" Content="Секундомер" Height="38" Margin="4,0"/></UniformGrid>
@@ -294,19 +294,19 @@
      <Button x:Name="UndoNote" Content="Вернуть заметку" Visibility="Collapsed" Margin="0,0,0,5"/><Button x:Name="NewNote" Content="+ Новая заметка" Style="{StaticResource Accent}" Margin="0,0,0,8"/>
      <ListBox x:Name="NoteList" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource ThemeInk}" MinHeight="73" MaxHeight="198"
        ScrollViewer.HorizontalScrollBarVisibility="Disabled" Language="ru-RU">
-      <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="13" Margin="0,0,0,5" Padding="5,4" BorderThickness="1" BorderBrush="{DynamicResource ThemeOutline}" Background="{DynamicResource ThemeField}"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource ThemeTop}"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Opacity" Value=".78"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
-      <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="4,3"><TextBlock Text="{Binding Title}" Foreground="{DynamicResource ThemeInk}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/><TextBlock Text="{Binding Updated, StringFormat='d MMM, HH:mm'}" Foreground="{DynamicResource ThemeDim}" FontSize="10"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+      <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="13" Margin="0,0,0,7" Padding="7,6" BorderThickness="1" BorderBrush="{DynamicResource ThemeOutline}" Background="{DynamicResource ThemeField}"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource ThemeButton}"/><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Opacity" Value=".78"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+      <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="4,3"><TextBlock Text="{Binding Title}" FontSize="15" Foreground="{DynamicResource ThemeInk}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/><TextBlock Text="{Binding Updated, StringFormat='d MMM, HH:mm'}" Foreground="{DynamicResource ThemeDim}" Margin="0,3,0,0" FontSize="12"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
      </ListBox>
     </StackPanel>
     <StackPanel Grid.Column="1" x:Name="NoteEditor">
      <TextBox x:Name="NoteTitle" ToolTip="Название заметки" Margin="0,0,0,8" FontSize="16" FontWeight="SemiBold"/>
-     <WrapPanel x:Name="EditTools"/><RichTextBox x:Name="Note" Background="{DynamicResource ThemeField}" Foreground="{DynamicResource ThemeInk}" CaretBrush="{DynamicResource ThemeAccent}" Padding="8" BorderThickness="0" VerticalScrollBarVisibility="Auto" Height="147" Margin="0,0,0,8"/>
+     <WrapPanel x:Name="EditTools" Margin="0,2,0,9"/><RichTextBox x:Name="Note" FontSize="16" Block.LineHeight="24" Background="{DynamicResource ThemeTile}" Foreground="{DynamicResource ThemeInk}" CaretBrush="{DynamicResource ThemeAccent}" Padding="11,8" BorderBrush="{DynamicResource ThemeOutline}" BorderThickness="1" VerticalScrollBarVisibility="Auto" Height="147" Margin="0,0,0,8"/>
      <WrapPanel><Button x:Name="SaveNote" Content="Сохранить"/><Button x:Name="DeleteNote" Content="Удалить заметку"/></WrapPanel>
     </StackPanel>
    </Grid></Border>
    <Border x:Name="TodosPane" Style="{StaticResource Tile}" Visibility="Collapsed"><StackPanel>
     <DockPanel Margin="0,0,0,9"><Button x:Name="UndoTodo" DockPanel.Dock="Right" Content="Вернуть удалённое" Visibility="Collapsed"/><TextBlock x:Name="TodoCount" Foreground="{DynamicResource ThemeDim}" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
-    <DockPanel Margin="0,0,0,11"><Button x:Name="AddTodo" DockPanel.Dock="Right" Content="+ Дело" Style="{StaticResource Accent}"/><TextBox x:Name="TodoText" ToolTip="Что нужно сделать?"/></DockPanel>
+    <DockPanel Margin="0,0,0,11"><Button x:Name="AddTodo" DockPanel.Dock="Right" Content="+ Дело" Style="{StaticResource Accent}"/><Button x:Name="NewDeadline" DockPanel.Dock="Right" Content="+ Срок" Margin="0,0,9,0"/><TextBox x:Name="TodoText" Margin="0,0,10,0" ToolTip="Что нужно сделать?"/></DockPanel>
     <ItemsControl x:Name="TodoList" ItemTemplate="{DynamicResource TodoItem}"/>
    </StackPanel></Border>
    <Border x:Name="RemindersPane" Style="{StaticResource Tile}" Visibility="Collapsed">
@@ -341,7 +341,42 @@
    <TextBlock x:Name="Status" Style="{StaticResource Caption}"/>
   </StackPanel>
  </DataTemplate>
- <DataTemplate x:Key="TodoItem"><Border Margin="0,0,0,5" Padding="8,3" Background="{DynamicResource ThemeButton}" CornerRadius="10"><DockPanel><Button DockPanel.Dock="Right" Content="Удалить" ToolTip="Удалить это дело" Command="{Binding Remove}" Margin="4,0,0,0" Padding="7,4"/><CheckBox IsChecked="{Binding Done, Mode=TwoWay}"><TextBlock Text="{Binding Text}" Foreground="{DynamicResource ThemeDim}" TextWrapping="Wrap" MaxWidth="425"/></CheckBox></DockPanel></Border></DataTemplate>
+ <DataTemplate x:Key="TodoItem">
+  <Border Background="{DynamicResource ThemeButton}" CornerRadius="15" Margin="0,0,0,9">
+   <Grid>
+    <Border x:Name="Success" CornerRadius="15" Background="#92206B50" Opacity="0"/>
+    <DockPanel Margin="13,10">
+     <Button DockPanel.Dock="Right" Content="×" ToolTip="Удалить дело" Command="{Binding Remove}" Margin="9,0,0,0" Padding="10,5" FontSize="17" VerticalAlignment="Center"/>
+     <Button x:Name="Due" DockPanel.Dock="Right" Content="{Binding Label}" ToolTip="Изменить срок" Command="{Binding Schedule}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="8,0,0,0"/>
+     <CheckBox x:Name="Tick" IsChecked="{Binding Done, Mode=TwoWay}" Cursor="Hand" VerticalAlignment="Center" AutomationProperties.Name="{Binding Text}">
+      <CheckBox.Template><ControlTemplate TargetType="CheckBox">
+       <DockPanel Background="Transparent">
+        <Border x:Name="Box" Width="24" Height="24" CornerRadius="8" BorderThickness="1.5" BorderBrush="{DynamicResource ThemeAccent}" Margin="0,0,12,0">
+         <Path x:Name="Mark" Data="M 0 6 L 5 11 L 15 0" Stroke="#102E25" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0"/>
+        </Border>
+        <TextBlock x:Name="Task" Text="{Binding Text}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+       </DockPanel>
+       <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True">
+        <Setter TargetName="Box" Property="Background" Value="#83E8AF"/><Setter TargetName="Box" Property="BorderBrush" Value="#83E8AF"/>
+        <Setter TargetName="Task" Property="TextDecorations" Value="Strikethrough"/>
+        <Setter TargetName="Mark" Property="Opacity" Value="1"/>
+        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Mark" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.19" FillBehavior="Stop"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+       </Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></CheckBox.Template>
+     </CheckBox>
+    </DockPanel>
+   </Grid>
+  </Border>
+  <DataTemplate.Triggers>
+   <DataTrigger Binding="{Binding Urgency}" Value="1"><Setter TargetName="Due" Property="Background" Value="#774A18"/><Setter TargetName="Due" Property="Foreground" Value="#FFE5AA"/></DataTrigger>
+   <DataTrigger Binding="{Binding Urgency}" Value="2"><Setter TargetName="Due" Property="Background" Value="#803345"/><Setter TargetName="Due" Property="Foreground" Value="#FFE2E5"/></DataTrigger>
+   <Trigger SourceName="Tick" Property="IsChecked" Value="True">
+    <Setter TargetName="Due" Property="Background" Value="#215841"/><Setter TargetName="Due" Property="Foreground" Value="#BEFFDA"/>
+    <Setter TargetName="Success" Property="Opacity" Value="1"/>
+    <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Success" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.26" FillBehavior="Stop"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+   </Trigger>
+  </DataTemplate.Triggers>
+ </DataTemplate>
  <DataTemplate x:Key="AudioSettings">
  <StackPanel>
   <TextBlock Text="Сигнал таймера" FontSize="18" FontWeight="SemiBold"/>
@@ -365,7 +400,7 @@
  </DataTemplate>
  <DataTemplate x:Key="Параметры">
   <StackPanel><TextBlock Text="Параметры" Style="{StaticResource Heading}"/>
-   <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Имя помощника" FontSize="18"/><TextBlock x:Name="Example" Style="{StaticResource Caption}"/><WrapPanel><TextBox x:Name="Name" Width="165" MaxLength="48"/><Button x:Name="SaveName" Content="Применить имя" Style="{StaticResource Accent}"/></WrapPanel></StackPanel></Border>
+   <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Имя помощника" FontSize="18"/><TextBlock x:Name="Example" Style="{StaticResource Caption}"/><WrapPanel><TextBox x:Name="Name" Margin="0,0,10,0" Width="165" MaxLength="48"/><Button x:Name="SaveName" Content="Применить имя" Style="{StaticResource Accent}"/></WrapPanel><StackPanel x:Name="SearchOptions" TextElement.Foreground="{DynamicResource ThemeInk}" Margin="0,14,0,0"/></StackPanel></Border>
    <Border Style="{StaticResource Tile}"><StackPanel>
     <TextBlock Text="Ответы помощника" FontSize="18"/>
     <TextBlock x:Name="AnswerModelFolder" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
@@ -373,7 +408,7 @@
     <Button x:Name="DownloadAnswerModel" Content="Скачать модель ответов · 1,12 ГБ" HorizontalAlignment="Left"/>
    </StackPanel></Border>
    <Border Style="{StaticResource Tile}"><StackPanel x:Name="AssistantCustomization"/></Border>
-   <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Внешний вид" FontSize="18" Margin="0,0,0,8"/><ComboBox x:Name="SurfaceDesign" Margin="0,0,0,9"/><WrapPanel x:Name="ThemePalette"><Button x:Name="Theme0" Content="Аметист"/><Button x:Name="Theme1" Content="Сирень"/><Button x:Name="Theme2" Content="Орхидея"/><Button x:Name="Theme3" Content="Зелёный"/><Button x:Name="Theme4" Content="Жёлтый"/><Button x:Name="Theme5" Content="Чёрный"/><Button x:Name="Theme6" Content="Синий"/><Button x:Name="Background" Content="Свой фон"/><Button x:Name="Clear" Content="Убрать фон"/></WrapPanel><DockPanel Margin="0,10,0,4"><TextBlock Text="Непрозрачность" Width="130" Foreground="{DynamicResource ThemeDim}"/><Slider x:Name="Transparency" Minimum=".20" Maximum="1" Width="155" HorizontalAlignment="Left" IsMoveToPointEnabled="True" SmallChange=".05" LargeChange=".1"/><TextBlock x:Name="OpacityValue" Margin="9,0,0,0"/></DockPanel><CheckBox x:Name="Fullscreen" Content="Скрывать в полноэкранных приложениях"/></StackPanel></Border>
+   <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Text="Внешний вид" FontSize="18" Margin="0,0,0,8"/><ComboBox x:Name="SurfaceDesign" Margin="0,0,0,9"/><WrapPanel x:Name="ThemePalette"><Button x:Name="Theme0" Content="Аметист"/><Button x:Name="Theme1" Content="Сирень"/><Button x:Name="Theme2" Content="Орхидея"/><Button x:Name="Theme3" Content="Зелёный"/><Button x:Name="Theme4" Content="Жёлтый"/><Button x:Name="Theme5" Content="Чёрный"/><Button x:Name="Theme6" Content="Синий"/><Button x:Name="Background" Content="Свой фон"/><Button x:Name="Clear" Content="Убрать фон"/></WrapPanel><DockPanel Margin="0,10,0,4"><TextBlock Text="Непрозрачность" Width="130" Foreground="{DynamicResource ThemeDim}"/><Slider x:Name="Transparency" Minimum=".20" Maximum="1" Width="155" HorizontalAlignment="Left" IsMoveToPointEnabled="True" SmallChange=".05" LargeChange=".1"/><TextBlock x:Name="OpacityValue" Foreground="{DynamicResource ThemeInk}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="9,0,0,0"/></DockPanel><CheckBox x:Name="Fullscreen" Content="Скрывать в полноэкранных приложениях"/></StackPanel></Border>
    <Border Style="{StaticResource Tile}"><StackPanel>
     <TextBlock Text="Уведомления и звук" FontSize="18" FontWeight="SemiBold"/>
     <CheckBox x:Name="Notifications" Content="Уведомления Telegram и Discord"/><CheckBox x:Name="ReminderNotifications" Content="Звук напоминаний Ауры"/>
@@ -383,7 +418,7 @@
    </StackPanel></Border>
    <Border Style="{StaticResource Tile}"><StackPanel>
     <TextBlock Text="Город и горячая клавиша островка" FontSize="18" FontWeight="SemiBold"/>
-    <WrapPanel Margin="0,8"><TextBox x:Name="City" Width="158"/><Button x:Name="WeatherCity" Content="Город для погоды"/></WrapPanel><TextBlock Text="Горячая клавиша" Style="{StaticResource Caption}"/><TextBox x:Name="HotkeyCapture" IsReadOnly="True" Width="185" HorizontalAlignment="Left" ToolTip="Нажми здесь и введи сочетание клавиш"/><TextBlock x:Name="Hotkey" Style="{StaticResource Caption}"/>
+    <WrapPanel Margin="0,8"><TextBox x:Name="City" Margin="0,0,10,0" Width="158"/><Button x:Name="WeatherCity" Content="Город для погоды"/></WrapPanel><TextBlock Text="Горячая клавиша" Style="{StaticResource Caption}"/><TextBox x:Name="HotkeyCapture" IsReadOnly="True" Width="185" HorizontalAlignment="Left" ToolTip="Нажми здесь и введи сочетание клавиш"/><TextBlock x:Name="Hotkey" Style="{StaticResource Caption}"/>
 
     <TextBlock Text="Расширение браузера" FontWeight="SemiBold" FontSize="18" Margin="0,13,0,7"/>
     <WrapPanel><Button x:Name="InstallBrowserExtension" Content="Открыть расширение"/><Button x:Name="ShowBrowserExtensionGuide" Content="Как установить расширение"/></WrapPanel>

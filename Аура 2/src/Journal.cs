@@ -9,6 +9,95 @@ namespace Aura;
 
 internal sealed partial class Island
 {
+    private DateTimeOffset nextDueRefresh;
+    private Window AuraDialog(string heading,StackPanel content,int width=430)
+    {
+        var window=new Window{Title=heading,Width=width,SizeToContent=SizeToContent.Height,WindowStyle=WindowStyle.None,
+            AllowsTransparency=true,Background=System.Windows.Media.Brushes.Transparent,ResizeMode=ResizeMode.NoResize,
+            WindowStartupLocation=WindowStartupLocation.CenterScreen,Topmost=true,Resources=Resources};
+        var top=new DockPanel{Margin=new Thickness(0,0,0,16)};
+        var close=Chip("×",window.Close);
+        DockPanel.SetDock(close,Dock.Right);
+        top.Children.Add(close);
+        top.Children.Add(Txt23(heading,21,"ink",true));
+        top.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed)window.DragMove();};
+        content.Children.Insert(0,top);
+        var shell=Glass23(content,0,22);
+        shell.BorderThickness=new Thickness(1);
+        shell.SetResourceReference(Border.BorderBrushProperty,"ThemeOutline");
+        window.Content=shell;
+        window.Loaded+=(_,_)=>Arrive23(content);
+        window.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape)window.Close();};
+        return window;
+    }
+
+    private void ChooseDeadline(DateTimeOffset? previous,Action<DateTimeOffset?> apply)
+    {
+        var content=new StackPanel();
+        var dialog=AuraDialog("Срок выполнения",content);
+        var date=previous?.LocalDateTime.Date??DateTime.Today;
+        var month=new DateTime(date.Year,date.Month,1);
+        var heading=Txt23("",17,"ink",true);
+        heading.HorizontalAlignment=HorizontalAlignment.Center;
+        var header=new DockPanel();
+        var days=new System.Windows.Controls.Primitives.UniformGrid{Columns=7,Rows=7};
+        void DrawMonth(){
+            heading.Text=month.ToString("MMMM yyyy",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+            days.Children.Clear();
+            foreach(var name in new[]{"Пн","Вт","Ср","Чт","Пт","Сб","Вс"}){
+                var label=Txt23(name,13,"soft");
+                label.HorizontalAlignment=HorizontalAlignment.Center;
+                days.Children.Add(label);
+            }
+            var offset=((int)month.DayOfWeek+6)%7;
+            for(int i=0;i<42;i++){
+                var n=i-offset+1;
+                if(n<1||n>DateTime.DaysInMonth(month.Year,month.Month)){days.Children.Add(new Border());continue;}
+                var candidate=month.AddDays(n-1);
+                var day=Chip(n.ToString(),()=>{date=candidate;DrawMonth();});
+                day.Padding=new Thickness(3,6,3,6);
+                if(candidate==date)day.SetResourceReference(StyleProperty,"Accent");
+                else if(candidate==DateTime.Today)day.SetResourceReference(BorderBrushProperty,"ThemeAccent");
+                day.ToolTip=candidate.ToLongDateString();
+                days.Children.Add(day);
+            }
+        }
+        foreach(int delta in new[]{-1,1}){
+            var arrow=Chip(delta<0?"‹":"›",()=>{
+                if(delta<0 && month.Year==1 && month.Month==1 || delta>0 && month.Year==9999 && month.Month==12)return;
+                month=month.AddMonths(delta);
+                date=month.AddDays(Math.Min(date.Day,DateTime.DaysInMonth(month.Year,month.Month))-1);
+                DrawMonth();Arrive23(days);
+            });
+            arrow.FontSize=19;
+            DockPanel.SetDock(arrow,delta<0?Dock.Left:Dock.Right);
+            header.Children.Add(arrow);
+        }
+        header.Children.Add(heading);
+        content.Children.Add(header);
+        content.Children.Add(days);
+        DrawMonth();
+        var row=new WrapPanel{Margin=new Thickness(0,12,0,10)};
+        var time=new TextBox{Width=94,Text=previous?.LocalDateTime.ToString("HH:mm")??"23:59",MaxLength=5,ToolTip="Часы и минуты"};
+        row.Children.Add(time);
+        foreach(var n in new[]{0,1})row.Children.Add(Chip(n==0?"Сегодня":"Завтра",()=>{date=DateTime.Today.AddDays(n);month=date.AddDays(1-date.Day);DrawMonth();}));
+        content.Children.Add(row);
+        var hint=Caption2("Местное время · ЧЧ:ММ");
+        content.Children.Add(hint);
+        var actions=new WrapPanel{Margin=new Thickness(0,14,0,0)};
+        var save=Chip("Сохранить",()=>{
+            if(!TimeSpan.TryParseExact(time.Text.Trim(),new[]{@"h\:mm",@"hh\:mm"},System.Globalization.CultureInfo.InvariantCulture,out var clock)){
+                hint.Text="Выбери дату и время от 00:00 до 23:59";return;
+            }
+            apply(ReminderTime(date,clock));dialog.Close();
+        });
+        save.SetResourceReference(StyleProperty,"Accent");
+        actions.Children.Add(save);
+        actions.Children.Add(Chip("Без срока",()=>{apply(null);dialog.Close();}));
+        content.Children.Add(actions);
+        dialog.ShowDialog();
+    }
+
     private int journalTab;
     private Guid? selectedNote;
     private JournalNote? deletedNote;
@@ -23,9 +112,9 @@ internal sealed partial class Island
         return entry;
     }
 
-    private void AddTodo(string text)
+    private void AddTodo(string text, DateTimeOffset? deadline=null)
     {
-        settings.Todos.Insert(0, new Todo { Text = text });
+        settings.Todos.Insert(0, new Todo { Text = text, Deadline=deadline });
         Save();
     }
 
@@ -153,10 +242,16 @@ internal sealed partial class Island
             DisplayTodos();
             Announce("Дело удалено");
         }
+        DateTimeOffset? pendingDue=null;
+        var dueButton=At<Button>(view,"NewDeadline");
+        dueButton.Click+=(_,_)=>ChooseDeadline(pendingDue,d=>{
+            pendingDue=d;
+            dueButton.Content=d?.LocalDateTime.ToString("dd.MM HH:mm")??"+ Срок";
+        });
         void DisplayTodos()
         {
             tasks.ItemsSource = settings.Todos.Select(item => new TodoRow(item, () => { Save(); CountTodos(); },
-                new ClickCommand(() => DeleteTodo(item)))).ToArray();
+                new ClickCommand(() => DeleteTodo(item)), new ClickCommand(()=>ChooseDeadline(item.Deadline,d=>{item.Deadline=d;Save();DisplayTodos();})))).ToArray();
             undoTodo.Visibility = removedTodo is null ? Visibility.Collapsed : Visibility.Visible;
             CountTodos();
         }
@@ -164,7 +259,8 @@ internal sealed partial class Island
         {
             var text = todo.Text.Trim();
             if (text.Length == 0) return;
-            AddTodo(text);
+            AddTodo(text,pendingDue);
+            pendingDue=null;dueButton.Content="+ Срок";
             todo.Clear();
             DisplayTodos();
             todo.Focus();
@@ -242,14 +338,19 @@ internal sealed partial class Island
         });
     }
 
-    private sealed class TodoRow(Todo item, Action update, ICommand remove)
+    private sealed class TodoRow(Todo item, Action update, ICommand remove, ICommand schedule) : System.ComponentModel.INotifyPropertyChanged
     {
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        public ICommand Schedule=>schedule;
+        public int Urgency=>item.Done || item.Deadline==null?0:item.Deadline<DateTimeOffset.Now?2:item.Deadline<=DateTimeOffset.Now.AddDays(1)?1:0;
+        public string Label=>item.Deadline is {} d?(Urgency==2?"Просрочено · ":Urgency==1?"Скоро · ":"")+d.LocalDateTime.ToString(d.LocalDateTime.Year==DateTime.Now.Year?"dd.MM HH:mm":"dd.MM.yy HH:mm"):"+ Срок";
+        public void RefreshTime()=>PropertyChanged?.Invoke(this,new(null));
         public string Text => item.Text;
         public ICommand Remove => remove;
         public bool Done
         {
             get => item.Done;
-            set { if (item.Done != value) { item.Done = value; update(); } }
+            set { if (item.Done != value) { item.Done = value; update(); RefreshTime(); } }
         }
     }
 }

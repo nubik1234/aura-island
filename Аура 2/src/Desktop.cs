@@ -26,6 +26,7 @@ internal sealed class JournalNote
 }
 internal sealed class Todo
 {
+    public DateTimeOffset? Deadline { get; set; }
     public string Text { get; set; } = "";
     public bool Done { get; set; }
 }
@@ -63,6 +64,8 @@ internal sealed class Preferences
     public bool PinKeysWidget { get; set; }
     public int PerformanceProfile { get; set; }
     public string IslandMonitor { get; set; } = "";
+    public bool WebSearch { get; set; } = true;
+    public bool AutoSearch { get; set; }
     public string AssistantAvatar { get; set; } = "";
     public List<string> HiddenTabs { get; set; } = new();
     public List<AssistantMode> AssistantModes { get; set; } = new();

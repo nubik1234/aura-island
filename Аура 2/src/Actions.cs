@@ -132,6 +132,10 @@ internal sealed partial class Island
                 pomodoro = false;
             }
         }
+        if(screen=="Заметки" && journalTab==1 && now>=nextDueRefresh && page.Content is FrameworkElement journal){
+            nextDueRefresh=now.AddMinutes(1);
+            foreach(TodoRow row in At<System.Windows.Controls.ItemsControl>(journal,"TodoList").Items)row.RefreshTime();
+        }
         CheckReminders(now);
         if (wakePending && now > wakeUntil) wakePending = false;
         Refresh();
@@ -408,6 +412,16 @@ internal sealed partial class Island
             else ShowCommandResult(OpenSpokenTarget(name, spoken), current);
             return;
         }
+        command=System.Text.RegularExpressions.Regex.Replace(command,@"^(создай напоминание|поставь напоминание|напомни мне) ","напомни ");
+        if(command.StartsWith("добавь в заметку ") || command.StartsWith("запиши в заметку ")){
+            if(AppendSpokenNote(command[(command.IndexOf("в заметку ",StringComparison.Ordinal)+"в заметку ".Length)..])){
+                journalTab=0;
+                if(screen=="Заметки")Navigate("Заметки");
+                Announce("Текст добавлен в заметку");
+            }
+            return;
+        }
+        command=System.Text.RegularExpressions.Regex.Replace(command,@"^(создай заметку|добавь заметку|добавь в заметки|запиши в заметки|запиши заметку|сделай заметку) ","запиши ");
         if (command.StartsWith("запиши ", StringComparison.Ordinal) && !command.StartsWith("запиши в список дел ", StringComparison.Ordinal))
         {
             var note = command["запиши ".Length..];
@@ -420,13 +434,13 @@ internal sealed partial class Island
         }
         if (command.StartsWith("напомни ", StringComparison.Ordinal))
         {
-            if (TryScheduledVoiceReminder(spoken, out var scheduled) && scheduled is not null)
+            if ((TryScheduledVoiceReminder(spoken, out var scheduled) && scheduled is not null) || (scheduled=RelativeReminder(command)) is not null)
             {
                 settings.Reminders.Add(scheduled);
                 Save();
                 journalTab = 2;
                 if (screen == "Заметки") Navigate("Заметки");
-                Announce("Напоминание добавлено");
+                Announce(scheduled.Mode==ReminderMode.Once?$"Напомню {scheduled.Due.LocalDateTime:dd.MM в HH:mm}":"Напоминание добавлено");
             }
             else if (TryVoiceReminder(command, out var reminder, out var delay))
             {
@@ -441,10 +455,14 @@ internal sealed partial class Island
             .FirstOrDefault(prefix => command.StartsWith(prefix, StringComparison.Ordinal));
         if (todoPrefix is not null)
         {
-            AddTodo(command[todoPrefix.Length..]);
+            var task=command[todoPrefix.Length..];
+            var match=System.Text.RegularExpressions.Regex.Match(Voice.ClockDigits(task),$@"^(.+?) до (?<day>{DayWords})(?: (?:в )?{ClockWords})?$");
+            var due=match.Success?SpokenDue(match):null;
+            if(match.Success && due==null){Announce("Проверь время дедлайна.");return;}
+            AddTodo(match.Success?match.Groups[1].Value:task,due);
             journalTab = 1;
             if (screen == "Заметки") Navigate("Заметки");
-            Announce("Дело добавлено");
+            Announce(due is {} d?$"Дело добавлено · до {d.LocalDateTime:dd.MM HH:mm}":"Дело добавлено");
             return;
         }
         if (command.StartsWith("отметь дело ", StringComparison.Ordinal))

@@ -40,8 +40,10 @@ public sealed class Atmosphere : FrameworkElement
         Unloaded += (_, _) => CompositionTarget.Rendering -= Animate;
     }
 
-    internal void Set(Sky value, bool visible)
+    private bool economy;
+    internal void Set(Sky value, bool visible, bool reduced = false)
     {
+        economy = reduced;
         if (sky == value && active == visible) return;
         sky = value;
         active = visible;
@@ -58,7 +60,7 @@ public sealed class Atmosphere : FrameworkElement
     private void Animate(object? sender, EventArgs e)
     {
         var time = clock.Elapsed.TotalSeconds;
-        if (time - frame < .041) return;
+        if (time - frame < (economy ? .083 : .041)) return;
         frame = time;
         InvalidateVisual();
     }
@@ -96,7 +98,7 @@ public sealed class Atmosphere : FrameworkElement
             drawing.DrawEllipse(sky == Sky.Storm ? storm : moon, null, new Point(w * .8, h * .35), w * .54, h * .6);
             foreach (var (x, y, speed) in drops)
             {
-                var height = ((y + t * speed * (sky == Sky.Snow ? .057 : .64)) % 1) * h;
+                var height = ((y + t * speed * (sky == Sky.Snow ? Math.Max(.082, 14 / Math.Max(1,h)) : .64)) % 1) * h;
                 var left = x * w;
                 if (sky == Sky.Snow)
                     drawing.DrawEllipse(flake, null, new Point(left + Math.Sin(t * .8 + y * 9) * 12, height), speed * 1.15, speed * 1.15);

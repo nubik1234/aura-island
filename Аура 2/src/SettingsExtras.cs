@@ -14,12 +14,27 @@ internal sealed partial class Island
 
     private void ConfigureSettingsExtras(FrameworkElement view)
     {
-        At<StackPanel>(view, "AssistantCustomization").Children.Add(new TextBlock
-        {
-            Text = "Поиск: Ctrl+Alt+Пробел. Диктовка: держи Ctrl+Alt+F8. Перевод выделенного: Ctrl+Alt+F9. Исправить раскладку выделенного: Ctrl+Alt+F10 (отмена — Ctrl+Z).",
-            TextWrapping = TextWrapping.Wrap
-        });
-        ConfigureAssistantCustomization(At<StackPanel>(view, "AssistantCustomization"));
+        var tools=At<StackPanel>(view,"AssistantCustomization");
+        void KeyRow(string title,params string[] keys){
+            var row=new WrapPanel{Margin=new Thickness(0,3,0,4)};
+            var label=Txt23(title,14,"ink",true);label.Width=190;
+            row.Children.Add(label);
+            foreach(var keyName in keys){
+                if(row.Children.Count>1)row.Children.Add(Txt23(" + ",13,"soft"));
+                var cap=Glass23(Txt23(keyName,13,"ink",true),1,7);
+                cap.CornerRadius=new CornerRadius(8);
+                cap.BorderThickness=new Thickness(1,1,1,3);
+                cap.SetResourceReference(Border.BorderBrushProperty,"ThemeOutline");
+                row.Children.Add(cap);
+            }
+            tools.Children.Add(row);
+        }
+        KeyRow("Быстрый поиск","Ctrl","Alt","Пробел");
+        KeyRow("Диктовка · удерживать","Ctrl","Alt","F8");
+        KeyRow("Перевод выделения","Ctrl","Alt","F9");
+        KeyRow("Исправить раскладку","Ctrl","Alt","F10");
+        KeyRow("Отменить ввод","Ctrl","Z");
+        ConfigureAssistantCustomization(At<StackPanel>(view, "AssistantCustomization"), At<StackPanel>(view, "SearchOptions"));
         ConfigureDesktopTools(At<StackPanel>(view, "AssistantCustomization"));
         foreach(UIElement child in At<StackPanel>(view,"AssistantCustomization").Children)
         {

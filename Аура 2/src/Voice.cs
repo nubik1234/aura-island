@@ -151,6 +151,24 @@ internal sealed class Voice : IDisposable
         ["восемьдесят"] = 80, ["девяносто"] = 90, ["сто"] = 100
     };
 
+    internal static string ClockDigits(string command)
+    {
+        return Regex.Replace(command,@"\bв ([а-я]+)(?: ([а-я]+))?(?: ([а-я]+))?(?: ([а-я]+))?",m=>{
+            var parts=m.Value.Split(' ');
+            var i=1;
+            int Read(){
+                if(i>=parts.Length || !Numbers.TryGetValue(parts[i],out int n))return -1;
+                i++;
+                if(n%10==0 && i<parts.Length && Numbers.TryGetValue(parts[i],out var unit) && unit<10){n+=unit;i++;}
+                return n;
+            }
+            int h=Read();
+            if(h<0)return m.Value;
+            int min=Read();
+            return "в "+h+(min<0?"":$" {min:00}")+(i<parts.Length?" "+string.Join(" ",parts[i..]):"");
+        });
+    }
+
     internal static bool TryReadSpokenPercent(string command, out int value)
     {
         var words = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);

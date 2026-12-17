@@ -249,7 +249,7 @@ internal sealed partial class Island
         await CheckSpokenReply("Аура, включи игровой режим", "Режим «Игровой режим» включён.");
         settings.AssistantModes.Remove(gameMode);
         settings.AssistantAvatar = "raccoon";
-        Check(AssistantAvatar() is BitmapSource { PixelWidth: 490 }, "selectable assistant avatar");
+        Check(AssistantAvatar() is null && settings.AssistantAvatar == "raccoon", "standard avatar preserves preference");
         settings.AssistantAvatar = "";
         settings.HiddenTabs.Add("Погода");
         Navigate("Обзор");

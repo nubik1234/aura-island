@@ -187,18 +187,36 @@ internal sealed partial class Island
 
     private async Task AnswerQuestion(string question, long current, string language)
     {
-        if (QuickAnswer(question) is { } quick)
+        if (!searchPrefix.IsMatch(question) && !weatherQuestion.IsMatch(question) && QuickAnswer(question) is { } quick)
         {
             SetAssistantStage(AssistantStage.Done, quick);
             return;
         }
-        SetAssistantStage(AssistantStage.Thinking, "Готовлю ответ на компьютере…");
-        if (verify) return;
+        SetAssistantStage(AssistantStage.Thinking, "Готовлю ответ…");
         using var request = new CancellationTokenSource(TimeSpan.FromSeconds(105));
         answerRequest = request;
         voiceBusy = true;
         try
         {
+            if (await Knowledge(question, request.Token) is { } info)
+            {
+                if (closing || current != interaction || request.IsCancellationRequested) return;
+                DisplayAssistant(AssistantStage.Done, info.Text);
+                if (info.Link != null && assistantPopup is not null)
+                {
+                    var source = new Uri(info.Link);
+                    var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("Открыть · " + source.Host))
+                    { Foreground = assistantPopup.Reply.Foreground, ToolTip = source.AbsoluteUri };
+                    link.Click += (_, _) => {
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(source.AbsoluteUri) { UseShellExecute = true }); }
+                        catch (System.ComponentModel.Win32Exception) { link.ToolTip = "Не удалось открыть браузер"; }
+                    };
+                    assistantPopup.Reply.Inlines.Add(new System.Windows.Documents.LineBreak());
+                    assistantPopup.Reply.Inlines.Add(link);
+                }
+                return;
+            }
+            if (verify) return;
             var answer = await localAnswers.Ask(question, settings.Name, request.Token, language, settings.AnswerModelFolder,
                 progress: partial => Dispatcher.BeginInvoke(new Action(() =>
                 {

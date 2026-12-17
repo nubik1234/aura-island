@@ -110,9 +110,9 @@ procedure ShowAuraProgress;
 var
   Heading, Details: TNewStaticText;
 begin
-  AuraProgress := CreateCustomForm(ScaleX(450), ScaleY(176), True, False);
+  AuraProgress := CreateCustomForm(ScaleX(450), ScaleY(192), True, False);
   AuraProgress.Caption := 'Обновление Ауры';
-  AuraProgress.Color := $00201B2C;
+  AuraProgress.Color := $002E2017;
   AuraProgress.BorderStyle := bsDialog;
   AuraProgress.Position := poScreenCenter;
 
@@ -120,27 +120,30 @@ begin
   Heading.Parent := AuraProgress;
   Heading.SetBounds(ScaleX(22), ScaleY(17), ScaleX(400), ScaleY(32));
   Heading.Font.Name := 'Segoe UI';
-  Heading.Font.Size := 18;
-  Heading.Font.Color := $00EFE7FF;
-  Heading.Caption := 'Аура {#Version}';
+  Heading.Font.Size := 19;
+  Heading.Font.Style := [fsBold];
+  Heading.Font.Color := $00FFE8C9;
+  Heading.Caption := 'Аура   /   {#Version}';
 
   Details := TNewStaticText.Create(AuraProgress);
   Details.Parent := AuraProgress;
   Details.SetBounds(ScaleX(23), ScaleY(57), ScaleX(399), ScaleY(22));
   Details.Font.Name := 'Segoe UI';
-  Details.Font.Color := $00E3D6F6;
+  Details.Font.Color := $00FFDBB0;
   Details.Caption := 'Устанавливаем обновление. Настройки сохранятся.';
 
   AuraBar := TNewProgressBar.Create(AuraProgress);
   AuraBar.Parent := AuraProgress;
-  AuraBar.SetBounds(ScaleX(23), ScaleY(92), ScaleX(400), ScaleY(18));
+  AuraBar.SetBounds(ScaleX(23), ScaleY(95), ScaleX(400), ScaleY(10));
   AuraBar.Max := 100;
   AuraPercent := TNewStaticText.Create(AuraProgress);
   AuraPercent.Parent := AuraProgress;
   AuraPercent.SetBounds(ScaleX(23), ScaleY(122), ScaleX(400), ScaleY(20));
   AuraPercent.Font.Name := 'Segoe UI';
-  AuraPercent.Font.Color := $00EFE7FF;
-  AuraPercent.Caption := '0%';
+  AuraPercent.Font.Color := $00FFE8C9;
+  AuraPercent.Font.Size := 11;
+  AuraPercent.Font.Style := [fsBold];
+  AuraPercent.Caption := 'Подготовка файлов';
   AuraProgress.Show;
 end;
 
@@ -163,5 +166,8 @@ procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
 begin
   if not Assigned(AuraProgress) or (MaxProgress <= 0) then exit;
   AuraBar.Position := (Int64(CurProgress) * 100) div MaxProgress;
-  AuraPercent.Caption := IntToStr(AuraBar.Position) + '%';
+  if AuraBar.Position < 100 then
+    AuraPercent.Caption := 'Установка   ·   ' + IntToStr(AuraBar.Position) + '%'
+  else
+    AuraPercent.Caption := 'Готово   ·   Запускаем Ауру';
 end;

@@ -28,7 +28,7 @@ internal sealed partial class Island
 
     private ImageSource? AssistantAvatar(string? key = null)
     {
-        key ??= settings.AssistantAvatar;
+        key ??= ""; // Сохранённый выбор остаётся до возвращения функции.
         if (avatarImages.TryGetValue(key, out var cached)) return cached;
         var avatar = Avatars.FirstOrDefault(item => item.Key == key);
         if (avatar.X == 0 || Art("assistant-avatars") is not BitmapSource atlas) return null;
@@ -37,7 +37,7 @@ internal sealed partial class Island
         return avatarImages[key] = image;
     }
 
-    private void ConfigureAssistantCustomization(StackPanel section)
+    private void ConfigureAssistantCustomization(StackPanel section, StackPanel options)
     {
         void Label(string text) => section.Children.Add(new TextBlock
         {
@@ -63,24 +63,19 @@ internal sealed partial class Island
             tabs.Children.Add(checkbox);
         }
 
-        Label("Значок помощника");
-        var avatars = new WrapPanel();
-        section.Children.Add(avatars);
-        foreach (var avatar in Avatars)
-        {
-            var option = new RadioButton
-            {
-                GroupName = "AssistantAvatar", ToolTip = avatar.Label, IsChecked = settings.AssistantAvatar == avatar.Key,
-                Margin = new Thickness(0, 2, 9, 4),
-                Content = new Image { Width = 36, Height = 36, Source = AssistantAvatar(avatar.Key) ?? ThemedIcon("aura") }
-            };
-            System.Windows.Automation.AutomationProperties.SetName(option, avatar.Label);
-            option.Checked += (_, _) => { settings.AssistantAvatar = avatar.Key; Save(); Refresh(); };
-            avatars.Children.Add(option);
-        }
+        options.Children.Add(new TextBlock { Text = "Поиск в интернете", FontSize = 18, Margin = new Thickness(0,0,0,6) });
+        var search = new CheckBox { Content = "По команде «Найди в интернете…»", IsChecked = settings.WebSearch };
+        var auto = new CheckBox { Content = "Искать и по справочным вопросам", IsChecked = settings.AutoSearch, IsEnabled = settings.WebSearch };
+        search.Click += (_, _) => { settings.WebSearch = auto.IsEnabled = search.IsChecked == true; Save(); };
+        auto.Click += (_, _) => { settings.AutoSearch = auto.IsChecked == true; Save(); };
+        options.Children.Add(search);
+        options.Children.Add(auto);
+        options.Children.Add(new TextBlock { Text = "Текст запроса отправляется в Bing или Википедию. Для погоды город передаётся в Open-Meteo.", TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0,5,0,8) });
 
         Label("Голосовые режимы");
-        var modes = new ComboBox { ToolTip = "Сохранённые режимы" };
+        var cards=new WrapPanel{Margin=new Thickness(0,5,0,9)};
+        section.Children.Add(cards);
+        var modes = new ComboBox { Visibility=Visibility.Collapsed, ToolTip = "Сохранённые режимы" };
         var name = new TextBox { MaxLength = 60, ToolTip = "Название режима" };
         var choices=new WrapPanel();
         var launch=new ScrollViewer{Content=choices,MaxHeight=152,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
@@ -93,18 +88,52 @@ internal sealed partial class Island
         var save = new Button { Content = "Сохранить режим" };
         var remove = new Button { Content = "Удалить режим" };
         var status = new TextBlock { Text = "Пример: «Включи игровой режим»", TextWrapping = TextWrapping.Wrap };
-        foreach (var element in new UIElement[] { modes, new TextBlock { Text = "Название" }, name,
+        foreach (var element in new UIElement[] { modes, new TextBlock { Text = "Название голосового режима", FontWeight=FontWeights.SemiBold }, name,
             new TextBlock { Text = "Что открыть · отметь несколько ярлыков из «Запуска»" }, launch, focusChoice, buttons, status })
+        {
+            if(element is FrameworkElement field) field.Margin=new Thickness(0,5,0,6);
             section.Children.Add(element);
-        foreach (var button in new[] { add, save, remove }) buttons.Children.Add(button);
+        }
+        save.SetResourceReference(StyleProperty,"Accent");
+        foreach (var button in new[] { add, save, remove }){
+            button.Margin=new Thickness(0,4,9,5);
+            buttons.Children.Add(button);
+        }
+        name.TextChanged+=(_,_)=>{
+            if(name.Text.Trim().Length>0)status.Text=$"Скажи «{settings.Name}, включи режим {name.Text.Trim()}»";
+        };
 
         void ListModes(AssistantMode? selected)
         {
             modes.ItemsSource = settings.AssistantModes.ToArray();
             modes.SelectedItem = selected;
+            cards.Children.Clear();
+            if(settings.AssistantModes.Count==0)cards.Children.Add(Caption2("Создай режим для учёбы, игр или работы."));
+            foreach(var mode in settings.AssistantModes){
+                var text=new StackPanel{Width=175};
+                text.Children.Add(Txt23(mode.Name,16,"ink",true));
+                text.Children.Add(Txt23($"Ярлыки · {mode.Targets().Length}"+(mode.Focus?"   ·   Фокус":""),13,"soft"));
+                var card=Chip("",()=>modes.SelectedItem=mode);
+                var icon=Glyph23(mode.Focus?"\uE708":"\uE768",2,22);
+                icon.Margin=new Thickness(0,0,10,0);
+                card.Content=Pair23(icon,text);
+                card.Tag=mode;
+                card.ToolTip="Изменить "+mode.Name+"\n"+string.Join(", ",mode.Targets());
+                card.Padding=new Thickness(14,12,14,12);
+                cards.Children.Add(card);
+                Arrive23(card,Math.Min(6,cards.Children.Count)*25);
+            }
+            MarkMode();
+        }
+        void MarkMode(){
+            foreach(var card in cards.Children.OfType<Button>()){
+                card.SetResourceReference(BorderBrushProperty,Equals(card.Tag,modes.SelectedItem)?"ThemeAccent":"ThemeOutline");
+                card.Background=Equals(card.Tag,modes.SelectedItem)?select23:panels23[2];
+            }
         }
         modes.SelectionChanged += (_, _) =>
         {
+            MarkMode();
             var mode = modes.SelectedItem as AssistantMode;
             name.Text = mode?.Name ?? "";
             var picked = mode?.Targets() ?? Array.Empty<string>();
@@ -117,7 +146,7 @@ internal sealed partial class Island
         add.Click += (_, _) =>
         {
             modes.SelectedItem = null; name.Clear(); foreach(var c in checks)c.IsChecked=false; focusChoice.IsChecked=false;
-            name.Focus();
+            remove.IsEnabled=false;name.Focus();
         };
         save.Click += (_, _) =>
         {

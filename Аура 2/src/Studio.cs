@@ -70,6 +70,7 @@ internal sealed partial class Island
         foreach(var (icon,title,desc) in new[]{
           ("system","Игровые сессии","Автоматическое начало игры, время, FPS и нагрузка на компьютер."),
           ("focus","Растяжение островка","Островок потянется к курсору и плавно вернётся на место."),
+          ("aura","Выбор значка помощника","Пока доступен стандартный значок Ауры."),
           ("apps","Питомцы","Котики и другие компаньоны с реакциями на рабочем столе.")}){
             var line=new DockPanel();var art=AssetIcon(icon);art.Width=art.Height=34;art.Margin=new Thickness(4,0,14,0);line.Children.Add(art);
             var words=new StackPanel();words.Children.Add(Txt23(title,17,"ink",true));words.Children.Add(Caption2(desc,13));

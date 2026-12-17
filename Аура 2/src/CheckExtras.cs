@@ -21,6 +21,122 @@ internal sealed partial class Island
  {
   using var log=new StreamWriter(Path.Combine(folder,"Проверки.txt")){AutoFlush=true};
   void Check(bool success,string label){log.WriteLine(label+" "+success);if(!success)throw new InvalidOperationException(label);}
+  if(Path.GetFileName(folder)=="Журнал"){
+    settings.Name="Пумба";settings.Theme=6;ApplyTheme();settings.WinterMode=false;
+    SetOpen(true);await Task.Delay(500);
+    void Say(string q)=>Hear("пумба "+q);
+    Say("напомни мне завтра в 15:00 сделать уроки");
+    Check(settings.Reminders.Any(x=>x.Text=="сделать уроки"&&x.Due.LocalDateTime==DateTime.Today.AddDays(1).AddHours(15)),"Напоминание");
+    Check(RelativeReminder("напомни завтра в пятнадцать тридцать сделать уроки")?.Due.LocalDateTime==DateTime.Today.AddDays(1).AddHours(15.5),"Время словами");
+    Check(RelativeReminder("напомни завтра в 25 61 ошибку")==null,"Неверное время");
+    Say("создай заметку покупки");
+    var note25=settings.Notes.First();
+    Check(note25.Title=="покупки","Новая заметка");
+    Say("добавь в заметку покупки молоко");
+    Check(note25.Text.EndsWith("молоко") && note25.Rich.Length>0,"Дополнение заметки");
+    Say("добавь задачу сделать презентацию до пятницы");
+    var task=settings.Todos.First();
+    Check(task.Text=="сделать презентацию"&&task.Deadline?.LocalDateTime.DayOfWeek==DayOfWeek.Friday,"Задача со сроком");
+    var copy=System.Text.Json.JsonSerializer.Deserialize<Todo>(System.Text.Json.JsonSerializer.Serialize(task));
+    Check(copy?.Deadline==task.Deadline,"Сохранение срока");
+    AddTodo("Подготовить иллюстрации",DateTimeOffset.Now.AddMinutes(-60));
+    AddTodo("Отправить макет",DateTimeOffset.Now.AddHours(2));
+    AddTodo("Выбрать тему проекта");
+    journalTab=1;Navigate("Заметки");await Task.Delay(400);
+    var root=(FrameworkElement)page.Content;
+    var list25=At<ItemsControl>(root,"TodoList");
+    var rows=list25.Items.Cast<TodoRow>().ToArray();
+    Check(rows[1].Urgency==1 && rows[2].Urgency==2,"Подсветка сроков");
+    rows[0].Done=true;await Task.Delay(420);
+    StudioShot(frame2,folder,"Дела");
+    Check(settings.Todos.First().Done,"Выполнение");
+    rows[0].Done=false;
+    At<Button>(root,"NotesTab").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    var editor=At<RichTextBox>(root,"Note");
+    editor.CaretPosition=editor.Document.ContentStart.GetInsertionPosition(System.Windows.Documents.LogicalDirection.Forward);
+    var toggle=At<WrapPanel>(root,"EditTools").Children.OfType<Button>().Last();
+    toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(note25.Text.StartsWith("☐"),"Флажок");
+    await Task.Delay(350);
+    var firstChar=editor.Document.ContentStart.GetInsertionPosition(System.Windows.Documents.LogicalDirection.Forward);
+    var bounds=firstChar.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward);
+    var point=new Point(bounds.X+5,bounds.Y+bounds.Height/2);
+    Check(ToggleNoteAt(editor,point)&&note25.Text.StartsWith("☑"),"Клик по квадрату");
+    Check(ToggleNoteAt(editor,point)&&note25.Text.StartsWith("☐"),"Повторный клик");
+    editor.CaretPosition=editor.Document.ContentStart.GetInsertionPosition(System.Windows.Documents.LogicalDirection.Forward);
+    toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Check(!note25.Text.Contains("☐") && note25.Text.Contains("молоко"),"Удаление флажка");
+    editor.SelectAll();editor.Selection.ApplyPropertyValue(FontWeightProperty,FontWeights.Bold);
+    Say("запиши в заметку покупки яблоки");
+    var richCheck=new RichTextBox();
+    LoadRich(richCheck,note25);
+    var start=richCheck.Document.ContentStart.GetInsertionPosition(System.Windows.Documents.LogicalDirection.Forward);
+    Check(note25.Text.Contains("молоко") && note25.Text.EndsWith("яблоки") &&
+        new System.Windows.Documents.TextRange(start,start.GetPositionAtOffset(1)!).GetPropertyValue(FontWeightProperty).Equals(FontWeights.Bold),"Форматирование при дополнении");
+    settings.AssistantModes.Add(new AssistantMode("Учёба","Браузер",true));
+    settings.AssistantModes.Add(new AssistantMode("Вечер","Музыка",false));
+    Navigate("Параметры");
+    var menu=(WrapPanel)((StackPanel)page.Content).Children[1];
+    ((Button)menu.Children[2]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(550);
+    StudioShot(frame2,folder,"Инструменты");
+    var holder=At<StackPanel>((FrameworkElement)page.Content,"AssistantCustomization");
+    holder.Children.OfType<TextBox>().First(b=>b.MaxLength==60).BringIntoView();await Task.Delay(400);
+    StudioShot(frame2,folder,"Режимы");
+    void CaptureDialog(string name){
+        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(700)};
+        timer.Tick+=(_,_)=>{
+            timer.Stop();
+            var dialog=Application.Current.Windows.OfType<Window>().First(w=>w!=this && w.IsVisible && w.Title is "Срок выполнения" or "Обновление Ауры");
+            StudioShot((FrameworkElement)dialog.Content,folder,name);dialog.Close();
+        };
+        timer.Start();
+    }
+    CaptureDialog("Срок");ChooseDeadline(null,_=>{});
+    CaptureDialog("Обновление");ShowUpdate("Аура 2.5.0","Сроки для дел, интерактивные флажки и новые голосовые команды.",new ReleaseUpdate(new Version(2,5,0),new Uri("https://example.invalid"),"",340000000,""));
+    settings.WinterMode=true;settings.PerformanceProfile=1;Refresh();await Task.Delay(400);
+    StudioShot(frame2,folder,"Снег");
+    Check(Panel.GetZIndex(atmosphere)>0 && atmosphere.IsVisible,"Зимняя анимация");
+    StudioShot(atmosphere,folder,"Снежинки 1");
+    await Task.Delay(350);
+    StudioShot(atmosphere,folder,"Снежинки 2");
+    Check(!File.ReadAllBytes(Path.Combine(folder,"Снежинки 1.png")).SequenceEqual(File.ReadAllBytes(Path.Combine(folder,"Снежинки 2.png"))),"Движение снега");
+    ShowTextTool("Перевод","Вставь текст в поле выше.");
+    Check(inlineTool.IsVisible && textToolResult!=null,"Ручной ввод перевода");
+    return;
+  }
+  if(Path.GetFileName(folder)=="Перевод"){
+    using var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(150));
+    var result=await localAnswers.Ask("The train arrives at the station at noon.", "Аура",timeout.Token,modelFolder:Environment.GetEnvironmentVariable("AURA_TEST_MODEL"),translate:true);
+    log.WriteLine(result);Check(result.Contains("поезд",StringComparison.OrdinalIgnoreCase),"Локальный перевод");
+    return;
+  }
+  if(Path.GetFileName(folder)=="Поиск"){
+    Check(!MatchesSubject("фотосинтез","Что такое индивидуальная образовательная траектория") &&
+      MatchesSubject("фотосинтез","Процесс фотосинтеза"),"Совпадение темы");
+    settings.Name="Пумба";
+    async Task Probe(string q,string expected){
+      Hear(settings.Name+" "+q);
+      for(int wait=0;voiceBusy && wait<300;wait++)await Task.Delay(100);
+      await Task.Delay(140);
+      var text=assistantPopup?.Message??"";
+      log.WriteLine(text);
+      var reply=text.Split("\n\n",2).Last();
+      Check(reply.Contains(expected),q);
+    }
+    await Probe("Что такое гипербола в литературе","преувеличение");
+    await Probe("Сколько раз в неделю нужно кормить кота","7–14");
+    await Probe("Расскажи мне самый смешной анекдот за две тысячи двадцать пятый год","шутка");
+    settings.WebSearch=false;
+    await Probe("найди в интернете марс","выключен");
+    settings.WebSearch=true;
+    settings.Name="Моисей";
+    await Probe("какая сегодня погода в новосибирске","Новосибирск");
+    await Probe("найди в интернете что такое фотосинтез","Открыть · ru.wikipedia.org");
+    settings.AutoSearch=true;
+    await Probe("что такое фотосинтез","Википедия");
+    await Probe("найди в интернете microsoft windows","Фрагмент из поиска");
+    return;
+  }
   if(Path.GetFileName(folder) is "Клавиши" or "NumPad"){
     bool num=Path.GetFileName(folder)=="NumPad";
     var field=new TextBox{Text="Поле ввода",Margin=new Thickness(10)};
@@ -75,11 +191,12 @@ internal sealed partial class Island
   await Shot("Главная");
   Navigate("Параметры");
   var tabs=(WrapPanel)((StackPanel)page.Content).Children[1];
-  foreach(int i in new[]{4,5,6,7,8,9,10,0}){var b=(Button)tabs.Children[i];b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Shot(b.Content.ToString()!);}
+  foreach(int i in new[]{1,4,5,6,7,8,9,10,0}){var b=(Button)tabs.Children[i];b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Shot(b.Content.ToString()!);}
   var swatch=Glass23(new Grid());var tint=Txt23("A",14,"accent0");
   var colors=new HashSet<Color>();
   for(int index=0;index<12;index++){
     SetTheme(index);
+    if(iconTint.Color!=((SolidColorBrush)Resources["ThemeAccent"]).Color || iconFinish.IsFrozen)throw new InvalidOperationException("icons");
     colors.Add(((LinearGradientBrush)swatch.Background).GradientStops[0].Color);
     if(((SolidColorBrush)tint.Foreground).Color!=((SolidColorBrush)Resources["ThemeAccent"]).Color)throw new InvalidOperationException("theme");
   }

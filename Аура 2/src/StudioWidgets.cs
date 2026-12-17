@@ -224,6 +224,7 @@ internal sealed partial class Island
     scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(Remaining.TotalSeconds/Math.Max(1,timerLength.TotalSeconds),TimeSpan.FromMilliseconds(420)));
    };
   }
+  if(key=="Заметки"){t.LineHeight=25;t.Margin=new Thickness(6,6,6,12);}
   if(key=="Заметки")stack.Children.Add(Chip("Редактировать",()=>{Reveal();Navigate("Заметки");}));
   var layers23=new Grid();if(key=="Часы и погода")layers23.Children.Add(skyFx);
   layers23.Children.Add(stack);var card=Glass23(layers23,hue,17);Arrive23(stack);card.Margin=new Thickness(0);w.Content=card;StyleWidget(w,cfg);

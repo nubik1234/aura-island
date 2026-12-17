@@ -91,24 +91,75 @@ internal sealed partial class Island
         catch (Exception error) when (error is COMException or InvalidOperationException) { return null; }
     }
 
+    [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
+
+    [DllImport("user32.dll")] private static extern IntPtr GetClipboardOwner();
+
+    private async Task<string?> CopyForTranslation()
+    {
+        var window=GetForegroundWindow();
+        bool Held()=>GetAsyncKeyState(0x11)<0 || GetAsyncKeyState(0x12)<0 || GetAsyncKeyState(0x78)<0;
+        for(int i=0;i<50 && Held();i++)await Task.Delay(20);
+        if(Held() || closing || window==IntPtr.Zero || window!=GetForegroundWindow() || IsFocusedPassword())return null;
+        try{
+            GetWindowThreadProcessId(window,out var pid);
+            using var owner=System.Diagnostics.Process.GetProcessById((int)pid);
+            if(owner.ProcessName.ToLowerInvariant() is "windowsterminal" or "cmd" or "conhost" or "powershell" or "pwsh" or "mintty")return null;
+            var seq=GetClipboardSequenceNumber();
+            var old=Clipboard.GetDataObject();
+            var backup=new DataObject();
+            if(old!=null)foreach(var format in old.GetFormats(false)){
+                if(format is not ("Text" or "UnicodeText" or "System.String" or "OEMText" or "Locale" or "HTML Format" or "Rich Text Format"))return null;
+                if(old.GetData(format,false) is {} value)backup.SetData(format,value);
+            }
+            if(seq!=GetClipboardSequenceNumber() || window!=GetForegroundWindow() || IsFocusedPassword())return null;
+            System.Windows.Forms.SendKeys.SendWait("^c");
+            for(int i=0;i<20 && seq==GetClipboardSequenceNumber();i++)await Task.Delay(25);
+            var copied=GetClipboardSequenceNumber();
+            if(seq==copied || window!=GetForegroundWindow() || !Clipboard.ContainsText())return null;
+            GetWindowThreadProcessId(GetClipboardOwner(),out var writer);
+            if(writer!=pid)return null;
+            var text=Clipboard.GetText();
+            if(GetClipboardSequenceNumber()==copied){
+                if(old==null)Clipboard.Clear();else Clipboard.SetDataObject(backup,true);
+            }
+            return text;
+        }catch(Exception e) when(e is ExternalException or InvalidOperationException or ArgumentException or System.Threading.ThreadStateException or System.ComponentModel.Win32Exception){return null;}
+    }
+
     private async Task TranslateSelection()
     {
         if (textToolBusy || dictating || voiceBusy) return;
-        var selection = ReadSelection();
-        if (string.IsNullOrWhiteSpace(selection))
-        { ShowTextTool("Перевод", "Выдели текст в приложении, поддерживающем чтение выделения через Windows."); return; }
-        if (selection.Length > 1200)
-        { ShowTextTool("Перевод", "Выдели не больше 1200 символов за раз."); return; }
+        if(IsFocusedPassword())return;
+        textToolBusy=true;
+        string? selection;
+        try{
+            selection=ReadSelection();
+            if(string.IsNullOrWhiteSpace(selection))selection=await CopyForTranslation();
+        }finally{textToolBusy=false;}
+        if(closing)return;
+        if (string.IsNullOrWhiteSpace(selection) || selection.Length>1200)
+        {
+            ShowTextTool("Перевод",selection?.Length>1200?"Сократи текст до 1200 символов.":"Вставь текст в поле выше и нажми «Перевести».");
+            return;
+        }
+        await TranslateText(selection);
+    }
+
+    private async Task TranslateText(string selection)
+    {
+        if(textToolBusy || closing || string.IsNullOrWhiteSpace(selection) || selection.Length>1200)return;
         textToolBusy = true;
         ShowTextTool("Перевод", "Перевожу выделенный текст…", selection);
         var target = textToolResult;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(speechLifetime.Token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            timeout.CancelAfter(TimeSpan.FromSeconds(150));
             var answer = await localAnswers.Ask(selection, settings.Name, timeout.Token,
                 modelFolder: settings.AnswerModelFolder, translate: true);
-            Complete(answer);
+            Complete(answer==selection && System.Text.RegularExpressions.Regex.IsMatch(selection,"[A-Za-z]{4}") ?
+                "Модель повторила исходный текст. Попробуй выделить одно предложение." : answer);
         }
         catch (FileNotFoundException) { Complete("Установи модель ответов в параметрах Ауры."); }
         catch (OperationCanceledException) { Complete("Перевод не успел завершиться."); }
@@ -189,6 +240,16 @@ internal sealed partial class Island
         heading.SetResourceReference(TextBlock.ForegroundProperty, "ThemeAccent");
         header.Children.Add(heading);
         body.Children.Add(header);
+        if(title=="Перевод" && original==null){
+            var input=new TextBox{MaxLength=1200,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinHeight=68,MaxHeight=130,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,5,0,9)};
+            body.Children.Add(input);
+            var translate=Chip("Перевести",()=>_ = TranslateText(input.Text));
+            translate.HorizontalAlignment=HorizontalAlignment.Left;
+            translate.Margin=new Thickness(0,0,0,10);
+            translate.SetResourceReference(StyleProperty,"Accent");
+            body.Children.Add(translate);
+            input.Loaded+=(_,_)=>input.Focus();
+        }
         if (!string.IsNullOrWhiteSpace(original))
         {
             var source = new TextBlock { Text = original, TextTrimming = TextTrimming.CharacterEllipsis,

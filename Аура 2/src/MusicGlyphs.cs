@@ -54,19 +54,14 @@ internal sealed partial class Island
         return new DrawingImage(drawing);
     }
 
-    static LinearGradientBrush Spectrum(int i){
-        var (a,b)=(i%6) switch{
-          1=>("#FFDD86","#FF608E"),2=>("#7AFFF0","#5599FF"),3=>("#DEFF84","#35D9AD"),
-          4=>("#FFAEF2","#9682FF"),5=>("#FFF092","#FF832E"),_=>("#A1EBFF","#A991FF")};
-        return new LinearGradientBrush(Paint(a).Color,Paint(b).Color,65);
-    }
-    static DrawingImage? ColorSymbol(string key){
+    private Brush Spectrum(int i) => i % 2 == 0 ? iconFinish : iconTint;
+    private DrawingImage? ColorSymbol(string key){
         var g=new DrawingGroup();
         using(var d=g.Open()){
           void Fill(Brush b,string path)=>d.DrawGeometry(b,null,Geometry.Parse(path));
           void Box(Brush b,double x,double y,double w,double h,double r)=>d.DrawRoundedRectangle(b,null,new Rect(x,y,w,h),r,r);
           void Dot(Brush b,double x,double y,double r)=>d.DrawEllipse(b,null,new Point(x,y),r,r);
-          var white=Brushes.White;var dark=Paint("#2A3158");
+          var white=Brushes.White;var dark=Paint("#191921");
           Box(Brushes.Transparent,0,0,24,24,0);
           switch(key){
            case "home":
@@ -97,7 +92,7 @@ internal sealed partial class Island
            default:return null;
           }
         }
-        g.Freeze();return new DrawingImage(g);
+        return new DrawingImage(g);
     }
 
     private void SetMusicGlyph(Button button, string name)

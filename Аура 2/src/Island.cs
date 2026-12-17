@@ -579,7 +579,7 @@ internal sealed partial class Island : Window
         var displayArt = BrowserBridgeActive ? browserArtwork : BrowserAudioOnly ? null : audibleMetadata || playing && metadataSource == lastPlayingSource ? art : compactArt;
         compactBadge.Source = alarmRinging ? ThemedIcon("timer") : musicPriority ? displayArt ?? ThemedIcon("play") : wakePending ? ThemedIcon("mic") : AssistantAvatar() ?? ThemedIcon("aura");
         var face = At<AssistantEyes>(pill,"LittleEyes");
-        var showFace = !musicPriority && !alarmRinging && settings.ShowEyes && settings.AssistantAvatar.Length==0;
+        var showFace = !musicPriority && !alarmRinging && settings.ShowEyes;
         face.Visibility = showFace ? Visibility.Visible : Visibility.Collapsed;
         compactBadge.Visibility = showFace ? Visibility.Collapsed : Visibility.Visible;
         compactWave.Active = musicPriority && !alarmRinging && (BrowserBridgeActive ? browserPlaying : playing || audibleMetadata || BrowserAudioOnly || DateTimeOffset.Now < keepMusicUntil);
@@ -594,7 +594,8 @@ internal sealed partial class Island : Window
             ? Visibility.Visible : Visibility.Collapsed;
         compactInfo.Text = stayAwake ? "☕  " + now.ToString("HH:mm") : timerSet ? $"{now:HH:mm}   ·   {Format(remaining)}" : now.ToString("HH:mm");
         atmosphere.Set(winterMode ? Sky.Snow : weatherSky,
-            (winterMode || opened && screen=="Обзор") && settings.PerformanceProfile == 0);
+            winterMode || opened && screen=="Обзор" && settings.PerformanceProfile == 0, settings.PerformanceProfile != 0);
+        Panel.SetZIndex(atmosphere, winterMode ? 1 : 0);
         SyncSong(musicPriority && !alarmRinging);
         UpdatePet();
         UpdateDockClock();
